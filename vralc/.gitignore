@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.so
+*.s
+tests/test_argos
+tests/test_particulas

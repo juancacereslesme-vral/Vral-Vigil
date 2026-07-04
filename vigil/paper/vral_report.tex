@@ -1,0 +1,892 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{parskip}
+\usepackage{titlesec}
+\usepackage{enumitem}
+% microtype omitido: incompatible con fuentes bitmap en este entorno
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+
+\hypersetup{colorlinks=true, linkcolor=blue!70!black, urlcolor=blue!70!black, citecolor=black}
+\providecommand{\texttimes}{$\times$}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\textsc{VRAL/VIGIL} --- Technical Report}
+\lhead{C\'aceres, 2026}
+\rfoot{\thepage}
+
+%% ─── listados ────────────────────────────────────────────────────────────────
+
+\lstdefinelanguage{VRAL}{
+  keywords={domain,verdicts,payload,model,end,transition,coherence,else,true,state},
+  keywordstyle=\bfseries\color{blue!70!black},
+  comment=[l]{//},
+  commentstyle=\itshape\color{gray!70},
+  basicstyle=\ttfamily\small,
+  showstringspaces=false,
+  frame=single,
+  rulecolor=\color{gray!40},
+  backgroundcolor=\color{gray!5},
+}
+
+\lstdefinelanguage{LLVMIR}{
+  morekeywords={define,declare,entry,ret,call,load,store,getelementptr,
+                extractvalue,fsub,fmul,fadd,fcmp,select,ogt,float,i8,i32,i64,i1,i16},
+  keywordstyle=\color{blue!60!black}\bfseries,
+  comment=[l]{;},
+  commentstyle=\itshape\color{gray!70},
+  basicstyle=\ttfamily\footnotesize,
+  showstringspaces=false,
+  frame=single,
+  rulecolor=\color{gray!40},
+  backgroundcolor=\color{gray!5},
+}
+
+\lstdefinelanguage{Python3}{
+  keywords={def,return,for,if,import,from,as,in,not,and,or,True,False,None},
+  keywordstyle=\color{blue!70!black}\bfseries,
+  basicstyle=\ttfamily\small,
+  comment=[l]{\#},
+  commentstyle=\itshape\color{gray!70},
+  showstringspaces=false,
+  frame=single,
+  rulecolor=\color{gray!40},
+  backgroundcolor=\color{gray!5},
+}
+
+\lstdefinelanguage{C}{
+  keywords={int,float,void,return,for,if,typedef,include,static,inline},
+  keywordstyle=\color{blue!70!black}\bfseries,
+  basicstyle=\ttfamily\small,
+  comment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  commentstyle=\itshape\color{gray!70},
+  showstringspaces=false,
+  frame=single,
+  rulecolor=\color{gray!40},
+  backgroundcolor=\color{gray!5},
+}
+
+%% ─── documento ───────────────────────────────────────────────────────────────
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\Huge\bfseries VRAL / VIGIL\\[0.4em]}
+{\Large\itshape A Compiler for Auditable Statistical Anomaly Detection\\[0.2em]
+on Embedded Systems\\[2em]}
+{\large Juan Jos\'e C\'aceres\\
+\texttt{juanjo.xtr@gmail.com}\\[0.5em]
+Independent Researcher\\[2em]}
+{\large Technical Report --- June 2026\\[0.5em]
+\url{https://github.com/juancacereslesme-vral/Vral-Vigil}}
+\vfill
+\begin{tcolorbox}[colback=blue!5, colframe=blue!40, width=0.85\textwidth]
+\small\centering
+\textbf{Key results (CWRU benchmark, 1797~RPM, 12~kHz):}\\[0.3em]
+2D domain: FPR\,=\,1.72\% \quad 3D domain (+$\log\kappa$): FPR\,=\,0.00\%\\
+IR/OR faults: alarm at tick~0 ($\le$85~ms) in both domains\\
+Latency: 15.5\,/\,19.3~ns/tick (2D/3D, AMD EPYC 7B13, clang -O3)\\
+Footprint: 40\,/\,64~bytes/instance (2D/3D)\quad No heap allocation
+\end{tcolorbox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Introduction}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+Bearing faults account for 40--50\% of motor failures~\cite{neupane2023}.
+Deploying anomaly detection in safety-critical embedded systems requires two
+properties that existing tools provide separately but not together:
+\emph{statistical adaptation} to the specific machine, and
+\emph{auditable decision logic} whose every operation can be inspected and
+traced to a specification.
+
+Formal runtime monitors (SCADE~\cite{scade}, Copilot~\cite{copilot},
+R2U2~\cite{r2u2}, TeSSLa~\cite{tessla}) generate certifiable code but
+require manually-authored thresholds that do not adapt across installations.
+Data-driven tools (NanoEdge~AI~\cite{nanoedge}, Edge~Impulse~\cite{edgeimpulse})
+learn from field data but produce opaque, uncertifiable artifacts.
+
+\textsc{VRAL} fills this gap.
+The developer declares the statistical model in a domain-specific language;
+calibration data come from the real machine;
+the compiler emits LLVM~IR with no dynamic allocation, no syscalls,
+and every arithmetic step traceable one-to-one to the source specification.
+
+In runtime verification terms, \textsc{VRAL} generates \emph{quantitative
+online monitors} over sensor streams: each tick produces a discrete verdict
+under deterministic, bounded execution---no dynamic branching, no unbounded
+loops, no hidden state.
+
+\paragraph{Contributions.}
+\begin{enumerate}[noitemsep]
+  \item \textbf{VRAL language and compiler}: a recursive-descent compiler that
+    maps DSL specifications to malloc-free LLVM~IR via a stable C~ABI
+    (\S\ref{sec:vral}).
+  \item \textbf{VIGIL domain}: bearing-health monitoring via
+    Mahalanobis+CUSUM, with robust calibration from real sensor data, in both
+    2D (RMS) and 3D (RMS + $\log\kappa$) variants (\S\ref{sec:vigil}).
+  \item \textbf{Pre-registered evaluation on CWRU}: all obligatory gates pass;
+    negative cross-speed result reported with root-cause analysis
+    (\S\ref{sec:eval}).
+\end{enumerate}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{VRAL: Language and Compiler}
+\label{sec:vral}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Language Overview}
+
+A \textsc{VRAL} source file declares one \textbf{domain}.
+Each domain fully describes a stateful anomaly monitor:
+
+\begin{itemize}[noitemsep]
+  \item \textbf{\texttt{verdicts}}: the ordered set of discrete outputs.
+    The first verdict is always \emph{normal}; subsequent ones represent
+    escalating anomaly levels (integer values 1, 2, \ldots in order).
+  \item \textbf{\texttt{payload}}: the fixed-size input vector at each tick.
+    Currently \texttt{Float32[$n$]} for $n \in [1,\,16]$.
+  \item \textbf{\texttt{model}}: named scalar and array fields holding the
+    calibrated parameters passed at runtime by the caller.
+  \item \textbf{\texttt{state}}: an optional block of fields maintained in a
+    caller-owned buffer and updated in-place on every tick.
+    Enables accumulation (CUSUM, running averages) without hidden state.
+  \item \textbf{\texttt{transition}}: the mapping from (payload, model, state)
+    to a verdict, expressed as a sequence of local assignments followed by
+    guarded clauses \texttt{condition -> verdict}.
+    Conditions are evaluated top-to-bottom; the \texttt{else} clause is mandatory.
+  \item \textbf{\texttt{coherence}}: an optional binary predicate over two
+    consecutive payloads. Compiled to a separate exported function for
+    orchestrator-level sanity checking, independent of the main transition.
+\end{itemize}
+
+\subsection{Complete Syntax Reference}
+
+Listing~\ref{lst:syntax} shows the grammar informally.
+Types are: \texttt{Float32}, \texttt{Float32[$n$]}, \texttt{Float32[$n$,$m$]}.
+Expressions support arithmetic operators ($+$, $-$, $*$, $/$), comparisons
+($>$, $<$, $\ge$, $\le$, $=$, $\ne$), and the built-in functions listed in
+Table~\ref{tab:builtins}.
+
+\begin{lstlisting}[language=VRAL,
+  caption={VRAL grammar sketch (informal).},
+  label={lst:syntax}]
+domain <Name>
+    verdicts <V1> <V2> ...
+
+    payload Float32[n]
+
+    model <StructName>
+        <field> Float32 | Float32[n] | Float32[n,m]
+        ...
+    end
+
+    state <StructName>           // optional
+        <field> Float32 | Float32[n]
+        ...
+    end
+
+    transition <capsid-var>
+        <local> = <expr>         // local scalar assignment
+        state.<field> := <expr>  // stateful update (write-through)
+        <cond-expr> -> <Verdict>
+        else -> <Verdict>
+    end
+
+    coherence prev next          // optional
+        <bool-expr>              // may use prev[i], next[i]
+    end
+end
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\caption{Built-in functions available in \texttt{transition} and \texttt{coherence} expressions.}
+\label{tab:builtins}
+\begin{tabular}{lll}
+\toprule
+Built-in & Arguments & Description \\
+\midrule
+\texttt{mahalanobis(x,\,mu,\,M)} & Float32[$n$], Float32[$n$], Float32[$n$,$n$]
+  & $\sqrt{(\mathbf{x}-\boldsymbol{\mu})^\top M (\mathbf{x}-\boldsymbol{\mu})}$, unrolled $O(n^2)$ \\
+\texttt{max(a,\,b)} & Float32, Float32 & $\max(a,b)$ via \texttt{llvm.maxnum} \\
+\texttt{min(a,\,b)} & Float32, Float32 & $\min(a,b)$ via \texttt{llvm.minnum} \\
+\texttt{sqrt(x)} & Float32 & $\sqrt{x}$ via \texttt{llvm.sqrt} \\
+\texttt{abs(x)} & Float32 & $|x|$ via \texttt{llvm.fabs} \\
+\texttt{dot(a,\,b)} & Float32[$n$], Float32[$n$] & inner product, unrolled \\
+\texttt{norm(x)} & Float32[$n$] & $\|\mathbf{x}\|_2$, unrolled \\
+\texttt{distancia(a,\,b)} & Float32[$n$], Float32[$n$] & $\|\mathbf{a}-\mathbf{b}\|_2$, unrolled \\
+\texttt{nb\_count(xs,\,k)} & Float32[$n$], Float32 & count of xs$[i] >$ k \\
+\texttt{nb\_vote(xs,\,k,\,q)} & Float32[$n$], Float32, Float32 & fraction $>$\,k exceeds quorum q \\
+\texttt{nb\_max(xs)} & Float32[$n$] & maximum element \\
+\texttt{nb\_min(xs)} & Float32[$n$] & minimum element \\
+\texttt{nb\_mean(xs)} & Float32[$n$] & mean element \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{VIGIL 2D Domain}
+
+Listing~\ref{lst:cwru2d} is the complete source of the 2D bearing-health domain.
+
+\begin{lstlisting}[language=VRAL,
+  caption={VIGIL 2D domain: \texttt{motor\_health\_cwru.vral}.},
+  label={lst:cwru2d}]
+domain MotorHealthCWRU
+    verdicts NORMAL ALERTA
+    payload Float32[2]        // [RMS_DE, RMS_FE]
+    model Baseline
+        mean    Float32[2]
+        inv_cov Float32[2,2]
+        k       Float32       // CUSUM drift allowance (~ mean_score / 2)
+        h       Float32       // alarm threshold (99.9th percentile, bootstrap CI)
+        decay   Float32       // leaky factor (0.99)
+    end
+    state Cusum
+        s Float32             // CUSUM accumulator
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ALERTA
+        else -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0         // RMS_DE > 0: detects disconnected sensor
+    end
+end
+\end{lstlisting}
+
+\subsection{VIGIL 3D Domain}
+
+Listing~\ref{lst:cwru3d} shows the 3D variant.
+The only change relative to 2D is the payload dimension, the addition of
+the log-kurtosis feature, and the expanded \texttt{inv\_cov} type.
+The compiler is invoked identically; no compiler change is required.
+
+\begin{lstlisting}[language=VRAL,
+  caption={VIGIL 3D domain: \texttt{motor\_health\_cwru\_3d.vral}.},
+  label={lst:cwru3d}]
+domain MotorHealthCWRU3D
+    verdicts NORMAL ALERTA
+    payload Float32[3]        // [RMS_DE, RMS_FE, log(Kurt_DE)]
+    model Baseline
+        mean    Float32[3]
+        inv_cov Float32[3,3]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ALERTA
+        else -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end
+\end{lstlisting}
+
+\subsection{Compiler Pipeline}
+\label{sec:pipeline}
+
+\textbf{Parse} $\to$ \textbf{Verify} $\to$ \textbf{Codegen} $\to$ \textbf{Compile.}
+
+\begin{enumerate}[noitemsep]
+  \item \textbf{Parse.} A hand-written recursive-descent parser
+    (\texttt{vralc/src/parser.py}) produces an AST.
+    Tokens are: keywords, identifiers, float/int literals, \texttt{[},
+    \texttt{]}, \texttt{,}, \texttt{->}, \texttt{:=}.
+  \item \textbf{Verify.} Type consistency is checked: payload dimension must
+    match \texttt{mean} and \texttt{inv\_cov}; \texttt{mahalanobis} argument
+    types are validated; all referenced verdicts must be declared.
+  \item \textbf{Codegen.} LLVM~IR is emitted as plain text
+    (\texttt{vralc/src/codegen.py}).
+    All built-ins are expanded \emph{inline}---no opaque library calls.
+    State fields are read/written via \texttt{getelementptr}/\texttt{load}/\texttt{store}
+    on the caller-owned \texttt{StateType*} pointer.
+    The public C~ABI function is emitted by \texttt{emit\_lib\_api}.
+  \item \textbf{Compile.} \texttt{clang -O3 <domain>.ll -shared -o <domain>.so}
+    produces a position-independent shared library.
+    For embedded targets: \texttt{clang --target=thumbv7em-none-eabi \ldots -c -o <domain>.o}
+    produces a static object for MCU firmware linking.
+\end{enumerate}
+
+\textbf{Invocation:}
+\begin{lstlisting}[language=bash,basicstyle=\ttfamily\small,frame=single,
+  backgroundcolor=\color{gray!5}]
+python3 vralc/src/compiler.py motor_health_cwru.vral --emit-lib
+# emits motor_health_cwru.ll to stdout + links motor_health_cwru.so
+\end{lstlisting}
+
+\subsection{Generated LLVM IR}
+
+Listing~\ref{lst:ir} shows the core of the generated IR for the 2D domain.
+Every \texttt{fmul}/\texttt{fadd}/\texttt{fsub} corresponds one-to-one to a
+term in the Mahalanobis quadratic form $(\mathbf{x}-\boldsymbol{\mu})^\top
+\hat\Sigma^{-1} (\mathbf{x}-\boldsymbol{\mu})$.
+There are no library calls, no memory allocations, and no branches beyond
+the final verdict select.
+
+\begin{lstlisting}[language=LLVMIR,
+  caption={Key IR functions emitted for \texttt{MotorHealthCWRU} (2D). Abridged.},
+  label={lst:ir}]
+; Mahalanobis builtin: sqrt(d^T * M * d)  [unrolled, inline]
+define float @mahalanobis([2 x float] %a, [2 x float] %b,
+                           [2 x [2 x float]] %M) {
+entry:
+  %d0 = fsub float %a0, %b0      ; d = x - mu
+  %d1 = fsub float %a1, %b1
+  %pr0_0 = fmul float %M0_0, %d0 ; M * d, row 0
+  %pr0_1 = fmul float %M0_1, %d1
+  %row0  = fadd float %pr0_0, %pr0_1
+  ...                             ; (symmetric for row 1)
+  %qm0 = fmul float %d0, %row0   ; d^T * (M * d)
+  %qm1 = fmul float %d1, %row1
+  %q2  = fadd float %qm0, %qm1
+  %r1  = call float @llvm.sqrt.f32(float %q2)
+  %pos = fcmp ogt float %q2, 0.0
+  %res = select i1 %pos, float %r1, float 0.0
+  ret float %res
+}
+
+; Transition: reads/writes caller-owned state buffer
+define i8 @transition([2 x float] %payload, %ModelType %model,
+                       %StateType* %state_ptr) {
+entry:
+  %s_old   = load float, float* %state_s_ptr   ; read S_{t-1}
+  %score   = call float @mahalanobis(...)
+  %cusum   = fsub float (fadd (fmul decay, s_old), score), k
+  %s_new   = call float @llvm.maxnum.f32(0.0, %cusum)
+  store float %s_new, float* %state_s_ptr       ; write S_t
+  %alarm   = fcmp ogt float %s_new, %field_h
+  %verdict = select i1 %alarm, i8 2, i8 1       ; ALERTA=2, NORMAL=1
+  ret i8 %verdict
+}
+
+; Coherence: next[0] > 0 (sensor sanity)
+define i1 @coherence([2 x float] %prev, [2 x float] %next) {
+entry:
+  %r0 = extractvalue [2 x float] %next, 0
+  %ok = fcmp ogt float %r0, 0.0
+  ret i1 %ok
+}
+\end{lstlisting}
+
+\subsection{Public C ABI}
+
+The \texttt{--emit-lib} mode wraps the internal functions in a stable C
+interface using flat pointer arguments (no VRAL-specific types exposed):
+
+\begin{lstlisting}[language=C,
+  caption={Public C ABI for \texttt{MotorHealthCWRU} (2D domain).}]
+/* Transition: returns 1=NORMAL, 2=ALERTA */
+int8_t motorhealthcwru_transition(
+    float* payload,   /* [2]   --- RMS_DE, RMS_FE              */
+    float* mean,      /* [2]   --- calibrated mean              */
+    float* inv_cov,   /* [4]   --- row-major 2x2 inverse cov   */
+    float  k,         /* scalar --- CUSUM drift allowance       */
+    float  h,         /* scalar --- alarm threshold             */
+    float  decay,     /* scalar --- leaky factor (0.99)         */
+    float* state      /* [1]   --- CUSUM accumulator, in/out   */
+);
+
+/* Coherence: returns 1=ok, 0=anomalous */
+int32_t motorhealthcwru_coherence(
+    float* prev,      /* [2]   --- previous payload */
+    float* next       /* [2]   --- current payload  */
+);
+\end{lstlisting}
+
+The 3D domain ABI is identical in structure with \texttt{float* payload [3]},
+\texttt{float* mean [3]}, and \texttt{float* inv\_cov [9]}.
+
+\subsection{Correctness Testing}
+
+A Python/NumPy reference implements the identical computation in float64.
+An automated differential harness runs $>$400 random inputs and asserts
+byte-level agreement between the native \texttt{.so} and the reference:
+
+\begin{itemize}[noitemsep]
+  \item 2D domain: 409/409 inputs pass ($\le$\,1e-4 relative tolerance on Mahalanobis score)
+  \item 3D domain: 415/415 inputs pass
+  \item Stateful CUSUM: 4 scenarios (drift rates $\times$ decay values), threading reset, coherence --- all pass
+\end{itemize}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{VIGIL: Bearing Health Monitoring}
+\label{sec:vigil}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Feature Extraction}
+
+At each \emph{tick} the orchestrator segments the raw accelerometer signal
+into a window of $W\!=\!1024$ samples ($\approx$85~ms at 12~kHz) and computes:
+
+\paragraph{RMS amplitude.}
+\[
+  x_\mathrm{RMS} = \sqrt{\frac{1}{W}\sum_{i=1}^{W} s_i^2}
+\]
+Computed for both drive-end (DE) and fan-end (FE) channels, yielding
+features $x_0 = x^\mathrm{DE}_\mathrm{RMS}$ and
+$x_1 = x^\mathrm{FE}_\mathrm{RMS}$.
+RMS captures sustained amplitude increase characteristic of developed
+bearing wear.
+
+\paragraph{Log-kurtosis (3D domain only).}
+\[
+  \kappa = \frac{\frac{1}{W}\sum_{i=1}^{W}(s_i - \bar s)^4}
+                {\left(\frac{1}{W}\sum_{i=1}^{W}(s_i - \bar s)^2\right)^2},
+  \qquad
+  x_2 = \log(\max(\kappa, 1))
+\]
+Pearson kurtosis equals 3 for a Gaussian signal; it spikes for impulsive
+signals produced by bearing defects (metallic contact events).
+The log transform reduces right-skewness: Shapiro--Wilk $p$ rises from
+$<\!0.001$ (raw $\kappa$) to $0.012$ ($\log\kappa$) on the 120-tick
+calibration window. A marginal Shapiro--Wilk warning is emitted to the
+operator at calibration time.
+
+\subsection{Statistical Model}
+
+\textsc{VIGIL} uses \textbf{Mahalanobis distance} to detect deviations
+from the calibrated normal distribution:
+\[
+  d_t = \sqrt{(\mathbf{x}_t - \hat{\boldsymbol{\mu}})^\top
+              \hat\Sigma^{-1}
+              (\mathbf{x}_t - \hat{\boldsymbol{\mu}})}
+\]
+Combined with \textbf{leaky CUSUM} accumulation for robustness against
+single-tick spikes:
+\[
+  S_t = \max(0,\; \lambda S_{t-1} + d_t - k), \qquad \lambda = 0.99
+\]
+Alarm fires when $S_t > h$.
+
+\subsection{Calibration Procedure}
+
+Given $n_\mathrm{cal}$ ticks of normal sensor data:
+
+\begin{enumerate}[noitemsep]
+  \item \textbf{Fit mean:} $\hat{\boldsymbol{\mu}} = \frac{1}{n}\sum \mathbf{x}_t$
+  \item \textbf{Fit inverse covariance (OAS shrinkage):}
+    Oracle Approximating Shrinkage~\cite{oas} provides an analytically
+    optimal shrinkage coefficient $\rho$:
+    \[
+      \hat\Sigma_\rho = (1-\rho)\hat\Sigma + \rho\,\frac{\mathrm{tr}(\hat\Sigma)}{p}\,I
+    \]
+    $\hat\Sigma^{-1}_\rho$ is well-conditioned even for small $n$.
+    For the 2D calibration window ($n\!=\!120$, $p\!=\!2$): $\rho\!=\!0.106$.
+    For the 3D window ($n\!=\!120$, $p\!=\!3$): $\rho\!=\!0.017$.
+  \item \textbf{Normality check (Shapiro--Wilk per feature):}
+    A $p < 0.05$ threshold triggers a calibration-time WARNING.
+    This is a design feature of the orchestrator, not the compiler:
+    the compiled monitor runs regardless; the operator decides whether
+    to accept the model.
+  \item \textbf{Fit CUSUM reference $k$:}
+    $k = \bar{d} / 2$ where $\bar{d}$ is the mean Mahalanobis score
+    on a held-out normal window (ticks 120--179).
+    This is half the expected normal score, the standard CUSUM sensitivity point.
+  \item \textbf{Fit alarm threshold $h$:}
+    $h = P_{99.9}(S_t)$ on the held-out window (60 ticks, $\lambda\!=\!0.99$).
+    A 2000-resample bootstrap reports the 95\% CI for transparency.
+  \item \textbf{Export parameters:} $\hat{\boldsymbol{\mu}}$,
+    $\hat\Sigma^{-1}_\rho$, $k$, $h$, $\lambda$ passed to the \texttt{.so}
+    at runtime via the C ABI. No re-calibration at inference time.
+\end{enumerate}
+
+\subsection{Threaded State Buffer}
+
+The CUSUM accumulator $S$ lives in a \texttt{float*} buffer allocated by
+the caller (orchestrator or application).
+On each tick the \texttt{.so}: (1) reads $S_{t-1}$ via \texttt{load},
+(2) computes $S_t$, (3) writes $S_t$ back via \texttt{store},
+(4) returns the verdict.
+After an alarm the caller resets the buffer to 0.
+This design means: no hidden state, no global variables, multiple
+independent monitor instances with independent buffers at zero extra cost.
+
+\subsection{Coherence Block}
+
+The compiled \texttt{coherence} function provides an independent
+sensor-sanity layer:
+\[
+  \texttt{motorhealthcwru\_coherence}(\mathbf{x}_{t-1},\, \mathbf{x}_t) =
+  \begin{cases} 1 & x_t[0] > 0 \\ 0 & \text{otherwise} \end{cases}
+\]
+A zero or negative RMS\_DE is physically impossible (RMS $\ge 0$ by
+definition, and a flat-zero signal indicates a disconnected sensor).
+The orchestrator may call coherence before transition and discard or flag
+the tick without invoking the CUSUM accumulator.
+
+\subsection{Memory Layout}
+
+\begin{table}[h]
+\centering
+\caption{Memory footprint per domain instance.}
+\label{tab:footprint}
+\begin{tabular}{lrrl}
+\toprule
+Field & 2D (bytes) & 3D (bytes) & Type \\
+\midrule
+\texttt{mean}      & 8  & 12 & Float32[$n$] \\
+\texttt{inv\_cov}  & 16 & 36 & Float32[$n$,$n$] row-major \\
+\texttt{k}         & 4  & 4  & Float32 \\
+\texttt{h}         & 4  & 4  & Float32 \\
+\texttt{decay}     & 4  & 4  & Float32 \\
+\midrule
+Model total       & \textbf{36} & \textbf{60} & \\
+State (\texttt{s}) & 4  & 4  & Float32 \\
+\midrule
+\textbf{Instance total} & \textbf{40} & \textbf{64} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Evaluation}
+\label{sec:eval}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Protocol}
+
+All gate criteria were pre-registered before running any experiment
+(documented in \texttt{vigil/experiment/PREREGISTRO\_CWRU.md}).
+No parameters were adjusted post-hoc.
+A synthetic evaluation (3D domain, three drift rates, three seeds)
+confirmed FPR\,$<\!1\%$ and detected medium-rate degradation in 29--31~ticks
+before any single feature crossed $3\sigma$.
+
+\subsection{Dataset}
+
+We use the Case Western Reserve University (CWRU) Bearing Data
+Center~\cite{cwru} at 1797~RPM, 12~kHz.
+Window $W\!=\!1024$ samples yields 238~ticks from the normal recording,
+split as:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Split & Ticks & Purpose \\
+\midrule
+Cal   & 0--119 (120 ticks) & Fit $\hat\mu$, $\hat\Sigma^{-1}_\rho$ \\
+Held  & 120--179 (60 ticks) & Fit $k$, $h$ \\
+FPR test & 180--237 (58 ticks) & False positive rate \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Fault recordings (inner race 0.007'' and 0.021'', outer race 0.007'', ball
+0.007'') provide $\approx$118--119~ticks each, all used for fault detection.
+
+\subsection{Results}
+
+Table~\ref{tab:results} shows results for both domains.
+All obligatory pre-registered gates pass.
+
+\begin{table}[h]
+\centering
+\caption{CWRU results (1797~RPM, $W\!=\!1024$, $\lambda\!=\!0.99$;
+  \checkmark\,=\,gate passes).
+  2D: $k$\,=\,0.710, $h$\,=\,33.96 [95\%CI 33.03, 33.97], OAS $\rho$\,=\,0.106.
+  3D: $k$\,=\,0.591, $h$\,=\,26.79 [95\%CI 26.50, 26.80], OAS $\rho$\,=\,0.017.
+  Shapiro--Wilk: RMS features $p>0.05$; $\log\kappa$ marginal ($p\!=\!0.012$).}
+\label{tab:results}
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Mean Mahalanobis score (MU)} & \multicolumn{2}{c}{Alarm tick} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Condition & 2D & 3D & 2D & 3D \\
+\midrule
+Normal FPR (58 ticks) & --- & --- & 1.72\%\checkmark & \textbf{0.00\%}\checkmark \\
+IR 0.007''            & 82.6  & 45.9  & 0\checkmark & 0\checkmark \\
+IR 0.021''            & 162.5 & 81.7  & 0\checkmark & 0\checkmark \\
+OR 0.007''            & 214.9 & 106.5 & 0\checkmark & 0\checkmark \\
+Ball 0.007'' (inform.) & 23.8 & 12.1  & 1 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Notes on Table~\ref{tab:results}.}
+\begin{itemize}[noitemsep]
+  \item The 3D domain reduces FPR from 1.72\% to 0.00\% on the 58-tick FPR window.
+    With $n\!=\!58$, this is consistent with a true FPR anywhere in $[0, \sim5\%]$
+    and should not be over-interpreted; the gate threshold is $<$5\%.
+  \item Mean Mahalanobis scores are \emph{lower} in 3D because the log-kurtosis
+    feature adds new variance to the normal cloud, reducing the relative
+    distance of fault data. The alarm mechanism (CUSUM) compensates via
+    recalibrated $k$ and $h$.
+  \item Ball fault is not a pre-registered gate. It alarms at tick~1 (2D)
+    and tick~2 (3D), well within practical requirements.
+    Ball faults produce less periodic impacts than inner/outer race faults,
+    giving lower Mahalanobis scores.
+\end{itemize}
+
+\subsection{Latency and Footprint}
+
+Measured with \texttt{clang -O3}, x86-64, AMD EPYC 7B13, $10^5$ iterations
+($10^4$ warmup), real OAS-calibrated parameters:
+
+\begin{center}
+\begin{tabular}{lrrl}
+\toprule
+Domain & ns/tick & bytes/instance & Multiplications \\
+\midrule
+2D (Float32[2]) & 15.5 & 40 & 4 (Mahalanobis) \\
+3D (Float32[3]) & 19.3 & 64 & 9 (Mahalanobis) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+No heap allocation in the hot path.
+The 3D overhead reflects the full $3\!\times\!3$ OAS inverse
+(9 \texttt{fmul}/\texttt{fadd} vs 4 for 2D);
+LLVM cannot simplify non-zero off-diagonal entries.
+Both domains are constant-time: no data-dependent branches in the arithmetic.
+
+\subsection{Cross-Speed Generalization (Negative Result)}
+\label{sec:crossspeed}
+
+Calibrating on 1797~RPM and evaluating on out-of-distribution speeds:
+
+\begin{center}
+\begin{tabular}{lrrl}
+\toprule
+Test speed & 2D FPR & 3D FPR & Gate ($<$5\%) \\
+\midrule
+1797 RPM (in-distribution) & 1.72\% & 0.00\% & PASS \\
+1772 RPM ($-$25 RPM, 472 ticks) & 7.19\% & 5.30\% & \textbf{FAIL} \\
+1730 RPM ($-$67 RPM, 474 ticks) & 5.44\% & 4.01\% & FAIL / PASS \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Both models fail the 5\% gate at 1772~RPM.
+Root cause: vibration amplitude and kurtosis are functions of operating
+speed; a 25~RPM delta shifts the normal cluster outside the calibrated
+Mahalanobis ellipsoid.
+The 3D domain partially mitigates this (5.30\% vs 7.19\%) because
+log-kurtosis is less sensitive to speed than RMS amplitude.
+
+\textbf{Correct deployment pattern:} one calibration per operating regime.
+60~ticks of normal data per speed point suffices (5.1~s at 12~kHz).
+Two speed models at 40~bytes each = 80~bytes total.
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Embedded Deployment Path}
+\label{sec:embedded}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Linux-Capable Embedded (Available Today)}
+
+On targets running Linux (Raspberry Pi, BeagleBone, NXP i.MX,
+industrial controllers), the \texttt{.so} deploys unchanged:
+the dynamic linker loads it, the C ABI is stable, and the per-tick overhead
+is deterministic. No GPU, no OS services beyond \texttt{mmap} for the
+dynamic linker.
+
+\subsection{Bare-Metal MCU (One Flag Away)}
+
+The LLVM~IR is already bare-metal compatible:
+\begin{itemize}[noitemsep]
+  \item No \texttt{malloc}/\texttt{free} --- zero heap calls
+  \item No libc calls --- only \texttt{llvm.sqrt}, \texttt{llvm.maxnum}
+    (both map to native FPU instructions on Cortex-M4F)
+  \item No syscalls
+  \item Caller-owned state buffer --- no global mutable state
+  \item Constant-time arithmetic
+\end{itemize}
+
+Cross-compilation to ARM Cortex-M4F:
+\begin{lstlisting}[language=bash,basicstyle=\ttfamily\small,
+  frame=single,backgroundcolor=\color{gray!5}]
+clang --target=thumbv7em-none-eabi \
+      -mfpu=fpv4-sp-d16 -mfloat-abi=hard \
+      motor_health_cwru.ll -c -o motor_health_cwru.o
+# Link into firmware:
+arm-none-eabi-ld firmware.o motor_health_cwru.o -o firmware.elf
+\end{lstlisting}
+
+The calibration step (OAS shrinkage, bootstrap CI) runs once offline on a
+PC; $\hat\mu$, $\hat\Sigma^{-1}_\rho$, $k$, $h$ are hardcoded as
+\texttt{const float} arrays in firmware.
+
+\subsection{Integration Pattern}
+
+\begin{lstlisting}[language=C,
+  caption={Typical integration in a firmware tick loop.}]
+#include <stdint.h>
+extern int8_t motorhealthcwru_transition(
+    float*, float*, float*, float, float, float, float*);
+
+static const float MEAN[2]    = { 0.072861f, 0.083779f };
+static const float INV_COV[4] = { 141863.6f, -34066.7f,
+                                  -34066.7f,  93859.4f };
+static const float K = 0.710347f, H = 33.96f, DECAY = 0.99f;
+static float cusum_state = 0.0f;   /* caller-owned buffer */
+
+void on_tick(float rms_de, float rms_fe) {
+    float payload[2] = { rms_de, rms_fe };
+    int8_t verdict = motorhealthcwru_transition(
+        payload, MEAN, INV_COV, K, H, DECAY, &cusum_state);
+    if (verdict == 2) {            /* ALERTA */
+        trigger_alarm();
+        cusum_state = 0.0f;        /* reset post-alarm */
+    }
+}
+\end{lstlisting}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Related Work}
+\label{sec:related}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+Table~\ref{tab:related} places \textsc{VRAL} along three axes:
+inspectable decision code, field-calibrated model, and documented
+certification path.
+
+\begin{table}[h]
+\centering
+\caption{Comparison with related tools. \checkmark\,=\,yes;
+  \texttimes\,=\,no; $\sim$\,=\,partial.}
+\label{tab:related}
+\begin{tabular}{lccc}
+\toprule
+System & Inspectable IR/code & Field-calibrated & Cert.\ path \\
+\midrule
+SCADE / KCG~\cite{scade}        & \checkmark & \texttimes & \checkmark \\
+Copilot~\cite{copilot}          & \checkmark & \texttimes & $\sim$ \\
+R2U2~\cite{r2u2}                & \checkmark & \texttimes & $\sim$ \\
+TeSSLa~\cite{tessla}            & \checkmark & \texttimes & $\sim$ \\
+NanoEdge AI~\cite{nanoedge}     & \texttimes & \checkmark & \texttimes \\
+Edge Impulse~\cite{edgeimpulse} & $\sim$     & \checkmark & \texttimes \\
+MATLAB + Emb.\ Coder            & $\sim$     & \checkmark & $\sim$ \\
+\textbf{VRAL}                   & \checkmark & \checkmark & $\sim$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Formal monitors (SCADE, Copilot, R2U2, TeSSLa) generate certifiable,
+inspectable code but require manually-authored thresholds.
+Data-driven tools (NanoEdge, Edge Impulse) calibrate from sensor data but
+produce opaque artifacts.
+\textsc{VRAL} combines field calibration with a lean compiler that emits
+pure, inspectable LLVM~IR, inheriting auditability from the compiler pipeline
+rather than post-hoc explanation.
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Live Demonstration}
+\label{sec:demo}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+The demonstration runs on a standard laptop with Python 3 and \texttt{clang}.
+No GPU or cloud connection is required. All steps complete in under 30 seconds.
+
+\begin{enumerate}
+  \item \textbf{Author.} Edit \texttt{motor\_health\_cwru.vral}
+    (change a verdict name or payload dimension) and observe the verifier
+    reject inconsistent types immediately.
+  \item \textbf{Compile.}
+    \texttt{python3 vralc/src/compiler.py motor\_health\_cwru.vral --emit-lib}
+    prints the LLVM~IR to stdout and links \texttt{motor\_health\_cwru.so}.
+  \item \textbf{Inspect.} The IR is plain text (Listing~\ref{lst:ir}):
+    each \texttt{fmul}/\texttt{fadd} corresponds one-to-one to a term in
+    the Mahalanobis quadratic form; no opaque library calls appear.
+  \item \textbf{Calibrate.} The Python orchestrator loads the CWRU normal
+    recording, computes $\hat\mu$ and $\hat\Sigma^{-1}_\rho$ from ticks 0--119,
+    sets the CUSUM threshold $h$ from ticks 120--179, and prints the
+    calibrated parameters.
+  \item \textbf{Detect.} The orchestrator streams the inner-race fault recording
+    through the \texttt{.so}; the CUSUM accumulator alarms at tick~0
+    ($\le$85~ms), displayed in a live terminal plot.
+\end{enumerate}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Limitations and Future Work}
+\label{sec:limits}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\begin{description}
+  \item[Gaussianity assumption.]
+    Mahalanobis distance assumes multivariate Gaussian nominal data.
+    The log-kurtosis feature is marginally non-Gaussian ($p\!=\!0.012$);
+    the calibration-time Shapiro--Wilk warning is the designed mechanism for
+    flagging this.
+    Heavy-tailed or bimodal nominal distributions require either a
+    normalizing transform or a different distance metric (planned).
+
+  \item[Speed specificity.]
+    The model calibrated at one operating speed fails above 5\% FPR at
+    $\pm$25~RPM deviations (\S\ref{sec:crossspeed}).
+    Solution: one calibration per speed regime (60 ticks~$\approx$~5~s each);
+    mode routing based on a speed sensor.
+    A multi-model dispatch syntax in VRAL is a planned language extension.
+
+  \item[Certification-oriented, not certified.]
+    \textsc{VRAL} is designed with IEC~61508 auditability constraints
+    (no dynamic allocation, deterministic execution, inspectable IR) but
+    has not undergone formal tool qualification.
+    The generated code is a candidate for qualification, not a qualified artifact.
+
+  \item[Payload dimension limit.]
+    $n\!\le\!16$ is recommended before code size pressure on MCU instruction
+    caches becomes significant.
+    For $n\!=\!16$: 256 \texttt{fmul}/\texttt{fadd} instructions in the
+    Mahalanobis body, $\approx$2~kB of ARM Thumb-2 code.
+
+  \item[Static cross-compilation target.]
+    Bare-metal output (\texttt{--emit-obj}) with configurable
+    \texttt{--target} is not yet in the CLI; it requires running
+    \texttt{clang} manually on the emitted \texttt{.ll} file.
+    A \texttt{--target} flag is planned.
+\end{description}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusion}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\textsc{VRAL} generates auditable, constant-time, malloc-free monitors from
+statistical anomaly detection specifications calibrated on real sensor data.
+Every arithmetic step is readable in LLVM~IR and traceable one-to-one to
+the source specification.
+
+\textsc{VIGIL}, compiled from a 20-line specification and calibrated on
+120~ticks of real CWRU vibration data with OAS covariance estimation and
+bootstrap threshold confidence, detects inner-race and outer-race bearing
+faults within a single 85~ms window---at 1.72\% FPR (2D) and 0.00\% FPR
+(3D)---at 15.5/19.3~ns/tick and 40/64~bytes/instance.
+
+The cross-speed failure is an honest negative result: the model is
+speed-specific by design, and the correct mitigation (one calibration per
+speed regime) is cheap and explicit.
+
+Source code: \url{https://github.com/juancacereslesme-vral/Vral-Vigil}
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

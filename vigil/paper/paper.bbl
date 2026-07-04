@@ -1,0 +1,50 @@
+\begin{thebibliography}{1}
+\providecommand{\url}[1]{\texttt{#1}}
+\providecommand{\urlprefix}{URL }
+\providecommand{\doi}[1]{https://doi.org/#1}
+
+\bibitem{scade}
+{Ansys}: {SCADE Suite}: Qualified code generator (kcg) for iec~61508 sil~3 and
+  do-178c tql-1.
+  \url{https://www.ansys.com/products/embedded-software/ansys-scade-suite}
+  (2024)
+
+\bibitem{cwru}
+{Case Western Reserve University}: Bearing data center.
+  \url{https://engineering.case.edu/bearingdatacenter} (2024)
+
+\bibitem{oas}
+Chen, Y., Wiesel, A., Eldar, Y.C., Hero, A.O.: Shrinkage algorithms for {MMSE}
+  covariance estimation. IEEE Transactions on Signal Processing
+  \textbf{58}(10),  5016--5029 (2010)
+
+\bibitem{tessla}
+Decker, L., Thoma, D., Rensing, C., Falcone, Y., Nickovic, D.: {TeSSLa}:
+  Runtime verification of non-synchronized real-time streams on the {JVM}. In:
+  Proceedings of the 34th ACM/SIGAPP Symposium on Applied Computing (SAC). pp.
+  1925--1933. ACM (2019)
+
+\bibitem{edgeimpulse}
+Hymel, S., Banbury, C., Situnayake, D., Elium, A., Ward, C., Kelcey, M.,
+  Baaijens, M., Majchrzycki, M., Plunkett, J., Tischler, D., et~al.: Edge
+  impulse: An mlops platform for tiny machine learning. arXiv preprint
+  arXiv:2212.03332  (2022)
+
+\bibitem{copilot}
+Pike, L., Wegmann, N., Niller, S., Goodloe, A.: Copilot: Monitoring embedded
+  systems. In: Innovations in Systems and Software Engineering. vol.~8, pp.
+  149--168. Springer (2012), available:
+  \url{https://leepike.github.io/pubs/copilot_final.pdf}
+
+\bibitem{r2u2}
+Reinbacher, T., Rozier, K.Y., Schumann, J.: Temporal-logic based runtime
+  observer pairs for system health management of real-time systems. In: Tools
+  and Algorithms for the Construction and Analysis of Systems (TACAS). LNCS,
+  vol.~8413, pp. 239--255. Springer (2014)
+
+\bibitem{nanoedge}
+{STMicroelectronics}: {NanoEdge AI Library} for anomaly detection.
+  \url{https://wiki.st.com/stm32mcu/wiki/AI:NanoEdge_AI_Library_for_anomaly_detection_(AD)}
+  (2024)
+
+\end{thebibliography}

@@ -94,10 +94,12 @@ For a domain with `verdicts NORMAL ALERTA`, `1` means `NORMAL` and `2` means `AL
 
 | Axiom | Verification method |
 |-------|---------------------|
-| **A1 — no heap** | No `malloc`/`calloc`/`free` calls in IR. Only fixed-size `alloca` for intermediate array staging. |
-| **A_Sys — no syscalls** | Only `llvm.sqrt.f32`, `llvm.maxnum.f32`, `llvm.minnum.f32`, `llvm.fabs.f32` in call sites. No libc. |
-| **A3 — deterministic** | Given identical inputs (payload, model, state), the function always returns identical outputs. |
-| **A4 — branchless** | Zero data-dependent `br` instructions in the IR. All conditionals are `fcmp + select`. Instruction count is constant for a given domain. |
+| **A1 — no dynamic allocation** | No `malloc`/`calloc`/`free` calls in IR. Only fixed-size `alloca` for intermediate array staging. |
+| **A2 — no syscalls** | Only `llvm.sqrt.f32`, `llvm.maxnum.f32`, `llvm.minnum.f32`, `llvm.fabs.f32` in call sites. No libc. |
+| **A3 — branchless / O(1) (hard-float only)** | Zero data-dependent `br` instructions in the hot path on hard-float targets; all conditionals are `fcmp + select`. Softfloat targets report SOFTFLOAT, not PASS. |
+| **A4 — caller-owned state** | Detection state is passed by the caller as a pointer; the kernel does not allocate or retain state internally. |
+
+Given identical inputs (payload, model, state), the compiled function always returns identical outputs — a direct consequence of A1-A4, not an independently verified axiom.
 
 ---
 

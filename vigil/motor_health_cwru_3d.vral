@@ -1,0 +1,39 @@
+// motor_health_cwru_3d.vral — VIGIL dominio 3D para benchmark CWRU
+//
+// Dataset: Case Western Reserve University Bearing Data Center
+//   1797 RPM, 12 kHz, ventana de 1024 muestras (~85 ms/tick)
+//
+// Features Float32[3]:
+//   [0] RMS drive-end (g)       — amplitud global
+//   [1] RMS fan-end (g)         — amplitud secundaria
+//   [2] log(Kurtosis drive-end) — log(Pearson kurtosis); gaussianiza la
+//       distribución right-skewed; sube en fallas impulsivas (IR, ball)
+//
+// El orquestador computa log(max(kurt, 1.0)) antes de cada tick.
+// Con la transformación log, Shapiro-Wilk pasa en datos sanos (a verificar).
+//
+// Modelo: 3+9+3 = 15 floats = 60 bytes; estado: 4 bytes; total: 64 bytes/instancia.
+
+domain MotorHealthCWRU3D
+    verdicts NORMAL ALERTA
+    payload Float32[3]
+    model Baseline
+        mean    Float32[3]
+        inv_cov Float32[3,3]
+        k       Float32        // referencia CUSUM (~ media_score / 2)
+        h       Float32        // umbral de alarma (percentil 99.9, bootstrap CI)
+        decay   Float32        // factor de olvido (0.99)
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ALERTA
+        else -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0   // RMS_DE siempre positivo: detecta sensor desconectado
+    end
+end

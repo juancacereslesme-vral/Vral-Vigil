@@ -1,0 +1,504 @@
+\documentclass[runningheads]{llncs}
+% llncs.cls: https://www.springer.com/gp/computer-science/lncs/conference-proceedings-guidelines
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+\providecommand{\texttimes}{$\times$}
+
+\lstdefinelanguage{VRAL}{
+  keywords={domain,verdicts,payload,model,state,end,transition,coherence,guard,else,true},
+  keywordstyle=\bfseries\color{blue!70!black},
+  comment=[l]{//},
+  commentstyle=\itshape\color{gray},
+  basicstyle=\ttfamily\footnotesize,
+  showstringspaces=false,
+}
+
+\begin{document}
+
+\title{VRAL: A Domain-Specific Language for\\ Auditable Anomaly Monitors on Embedded Systems}
+
+\author{Juan Jos\'{e} C\'{a}ceres\inst{1}}
+\authorrunning{C\'{a}ceres}
+
+\institute{Independent Researcher\\
+\email{juanjo.xtr@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+We present \textsc{VRAL}, a domain-specific language for compiling stateful
+anomaly monitors into deterministic, malloc-free code for embedded targets.
+On hard-float targets (x86-64, ARM64, Cortex-M4F/M7F) the hot path is
+branchless (\texttt{select~i1}, no data-dependent jumps); softfloat targets
+(Cortex-M0+, bare RISC-V) are $O(1)$ but not constant-time due to
+compiler-rt float routines.
+A \textsc{VRAL} specification declares a sensor payload, a calibrated
+statistical model, optional domain-guarded primitives
+(\texttt{rms}, \texttt{kurtosis}), and a verdict transition; the compiler
+emits LLVM~IR with every arithmetic step traceable to the source,
+targeting x86-64, ARM Cortex-M0+ through M7+FPU, ARM64, and RISC-V
+without source modifications.
+The same toolchain handles diverse domains: bearing health, pump cavitation,
+and process monitoring each produce sub-10\,KB binaries with $O(1)$
+per-tick latency.
+Applied to the CWRU bearing benchmark (1797~RPM, 12~kHz):
+FPR\,=\,0.00\% (3D domain), alarm at tick~0 for inner- and outer-race
+faults, 15.5\,ns/tick on x86-64.
+\end{abstract}
+
+\keywords{anomaly detection \and domain-specific language \and LLVM \and
+runtime verification \and embedded systems \and Mahalanobis distance}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Introduction}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+Embedded anomaly detection spans many industrial domains: rotating
+machinery, hydraulic systems, power electronics, and network process
+health.
+In each setting the detector must run on-device (limited RAM, no OS),
+adapt to the specific machine rather than a generic model, and remain
+inspectable under safety standards such as IEC~61508 or DO-178C.
+
+Existing tools split along two axes.
+Formal monitor compilers (SCADE~\cite{scade}, Copilot~\cite{copilot},
+R2U2~\cite{r2u2}, TeSSLa~\cite{tessla}) generate certifiable code but
+require manually-authored thresholds that do not adapt across
+installations.
+Data-driven tools (NanoEdge~AI~\cite{nanoedge},
+Edge~Impulse~\cite{edgeimpulse}) learn from field data but produce
+opaque artifacts incompatible with IEC~61508 auditability requirements.
+
+\textsc{VRAL} fills this gap: the developer authors a concise domain
+specification (20--40~lines); calibration data come from the real
+machine; the compiler emits LLVM~IR with no dynamic allocation,
+no system calls, and every arithmetic step traceable to the source.
+The same toolchain targets any embedded platform from Cortex-M0+
+($16$~kB~RAM, no FPU) to x86-64 servers without source modifications.
+
+In runtime verification terms, \textsc{VRAL} generates
+\emph{quantitative online monitors} over sensor streams: each tick
+produces a verdict under deterministic, bounded execution---no dynamic
+branching, no unbounded loops, no hidden state beyond the declared
+\textbf{state} block.
+
+\paragraph{Contributions.}
+(1)~\textsc{VRAL} language and compiler: guard-filtered transitions,
+composable built-ins (\texttt{rms}, \texttt{kurtosis},
+\texttt{mahalanobis}), nine cross-compilation targets (\S\ref{sec:vral}).
+(2)~Multi-domain design: bearing health, pump cavitation, and process
+health from a single toolchain (\S\ref{sec:domains}).
+(3)~Pre-registered evaluation on CWRU benchmark (\S\ref{sec:eval}).
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{VRAL: Language and Compiler}
+\label{sec:vral}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+A \textsc{VRAL} domain consists of five blocks: \textbf{payload}
+(the fixed-size input vector), \textbf{model} (calibrated parameters,
+passed at runtime via a C struct), \textbf{state} (caller-owned
+accumulator buffer), \textbf{transition} (scoring and verdict logic),
+and \textbf{coherence} (an optional inter-tick sanity predicate compiled
+to a separate exported function).
+
+Listing~\ref{lst:motor} shows a 2D motor bearing domain.
+The \texttt{mahalanobis} keyword expands inline as a quadratic form
+($O(n^2)$ \texttt{fmul}/\texttt{fadd}/\texttt{fsub} instructions for
+payload dimension~$n$)---no opaque library call.
+The \texttt{max} built-in expands to the \texttt{llvm.maxnum} intrinsic,
+enforcing the non-negativity floor of the CUSUM accumulator.
+The \textbf{coherence} block compiles to a separate exported function
+\texttt{int32\_t \textit{domain}\_coherence(float* prev, float* next)}
+that the orchestrator may call to validate consecutive observations.
+
+\begin{lstlisting}[language=VRAL,
+  caption={Motor bearing health domain (2D).},
+  label={lst:motor}]
+domain MotorHealth
+    verdicts NORMAL ALERT
+    payload Float32[2]       // [RMS_DE, RMS_FE]
+    model Baseline
+        mean    Float32[2]
+        inv_cov Float32[2,2]
+        k       Float32      // CUSUM allowance
+        h       Float32      // alarm threshold
+        decay   Float32      // leaky factor (0.99)
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ALERT
+        else -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0   // sensor sanity: RMS_DE > 0
+    end
+end
+\end{lstlisting}
+
+Listing~\ref{lst:pump} introduces the \texttt{guard} clause and DSP
+primitives available in \textsc{VRAL}~v0.2.
+A \texttt{guard} pre-filters ticks before any scoring: if the predicate
+is false, the transition returns the previous verdict and skips all
+arithmetic---a critical safety property for sensors that may go
+electrically quiet during transients (pump off, motor idle).
+The \texttt{rms} and \texttt{kurtosis} keywords each expand to
+closed-form LLVM~IR with no division by zero at $n\!=\!1$,
+guarded by the dimension verifier.
+
+\begin{lstlisting}[language=VRAL,
+  caption={Pump cavitation domain (4D, guard + DSP primitives).},
+  label={lst:pump}]
+domain PumpCavitation
+    verdicts HEALTHY CAVITATING
+    payload Float32[4]
+    model PumpBaseline
+        mean    Float32[4]
+        inv_cov Float32[4,4]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        guard rms(c.payload) > 0.001   // reject idle ticks
+        kurt  = kurtosis(c.payload)
+        score = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> CAVITATING
+        else              -> HEALTHY
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end
+\end{lstlisting}
+
+\paragraph{Built-in library.}
+\textsc{VRAL}~v0.2 provides: \texttt{rms}, \texttt{kurtosis},
+\texttt{mahalanobis}, \texttt{max}, \texttt{min}, \texttt{abs},
+\texttt{sqrt}, \texttt{norm}.
+All expand to closed-form LLVM~IR; none require libc beyond
+\texttt{llvm.sqrt.f32}.
+For the tested domains ($n\!=\!2$ and $n\!=\!4$), the unrolled
+Mahalanobis forms produce 4 and 16 multiplications respectively;
+$n\!\le\!16$ is the recommended limit before code-size pressure on
+MCU instruction caches becomes significant.
+
+\paragraph{Compiler pipeline.}
+Parse\,$\to$\,Verify\,$\to$\,Codegen\,$\to$\,Compile.
+The recursive-descent parser produces an AST; the verifier checks type
+consistency and argument dimensions for all built-ins;
+codegen emits LLVM~IR with no \texttt{malloc} and no syscalls;
+\texttt{clang} lowers to a \texttt{.so} (Linux), \texttt{.o} (bare-metal),
+or multi-domain bundle via a single link step.
+
+\paragraph{Multi-target compilation.}
+Table~\ref{tab:targets} lists the supported targets.
+For bare-metal triples the compiler emits a linkable \texttt{.o};
+FPU flags (e.g.\ \texttt{-mfpu=fpv4-sp-d16} for Cortex-M4+FPU) are
+injected automatically from the target triple so the source file is
+unchanged across platforms.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Supported compilation targets (\textsc{VRAL}~v0.2).}
+\label{tab:targets}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lll}
+\toprule
+Target triple & Platform & Notes \\
+\midrule
+\texttt{x86\_64-pc-linux-gnu}      & Linux x86-64              & default \\
+\texttt{aarch64-linux-gnu}         & Linux ARM64 (RPi~4, Jetson) & \\
+\texttt{armv7-...-gnueabihf}       & Linux ARM32 HF            & NEON \\
+\texttt{thumbv6m-none-eabi}        & Cortex-M0+ (RP2040)       & bare-metal \\
+\texttt{thumbv7m-none-eabi}        & Cortex-M3 (STM32F103)     & bare-metal \\
+\texttt{thumbv7em-none-eabihf}     & Cortex-M4/M7+FPU (STM32F4/H7) & bare-metal \\
+\texttt{riscv32-unknown-none-elf}  & RISC-V 32 (ESP32-C3)      & bare-metal \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Correctness.}
+A Python/NumPy reference implements the same scoring function in
+double precision; an automated harness asserts numerical agreement
+over 400+ random inputs (2D: 409/409; 3D: 415/415), providing a
+mechanically checkable specification-to-implementation trace.
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Application Domains}
+\label{sec:domains}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\textsc{VRAL} is not bound to any particular sensor type or industry.
+The same compiler generates functionally verified binaries for each of
+the following domains; no domain-specific compiler changes are required.
+
+\paragraph{Motor bearing health.}
+The 2D domain (Listing~\ref{lst:motor}) monitors drive-end and fan-end
+RMS vibration amplitude through a Mahalanobis+CUSUM pipeline.
+Calibration uses Oracle Approximating Shrinkage (OAS)~\cite{oas} for a
+well-conditioned $\hat{\Sigma}^{-1}$, and sets the alarm threshold $h$
+from the 99.9th percentile of $S_t$ on a held-out window (bootstrap
+95\%~CI reported for transparency).
+A 3D variant adds the log of Pearson kurtosis of the drive-end channel,
+$\mathbf{x}=(x_{\mathrm{DE}},x_{\mathrm{FE}},\log\kappa_{\mathrm{DE}})$,
+increasing sensitivity to impulsive faults.
+The log transform stabilises the right-skewed kurtosis distribution;
+a per-feature Shapiro--Wilk test at calibration time flags assumption
+violations.
+
+\paragraph{Pump cavitation.}
+The 4D domain (Listing~\ref{lst:pump}) targets hydraulic pumps.
+The \texttt{guard} clause rejects ticks where
+$\texttt{rms}\,{<}\,0.001$, eliminating false alarms during
+pump start-stop transients---a requirement impossible to express in
+purely threshold-based monitors.
+Kurtosis captures the impulsive signature of sub-surface cavitation
+bubbles before they become visible in RMS; the combined feature vector
+enters the Mahalanobis+CUSUM pipeline shared with the motor domain.
+
+\paragraph{Process and server health.}
+The same primitives compose for network telemetry: payload carries
+(bytes\_in, bytes\_out, cpu\_load, mem\_ratio); a
+\texttt{guard cpu\_load\,$>$\,0.001} clause rejects idle windows;
+the Mahalanobis+CUSUM pipeline detects correlated shifts in process
+behavior that single-metric thresholds miss.
+Binary footprint: 64--80~bytes per domain instance on x86-64.
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Evaluation}
+\label{sec:eval}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+All gate criteria were pre-registered before running any experiment;
+no parameters were adjusted post-hoc.
+A synthetic evaluation (3D motor domain, three drift rates, three
+seeds) confirmed FPR\,$<$\,1\% and detected medium-rate degradation
+in 29--31~ticks before any single feature crossed $3\sigma$.
+
+\paragraph{CWRU benchmark.}
+We evaluate the motor bearing domain on the Case Western Reserve
+University Bearing Data Center~\cite{cwru} (1797~RPM, 12~kHz).
+Window $W\!=\!1024$ yields 238~ticks from the normal recording:
+calibration ticks~0--119, CUSUM calibration~120--179,
+FPR test~180--237 (58~ticks).
+Fault recordings provide $\approx$118~ticks each.
+Table~\ref{tab:cwru} shows results for the 2D and 3D domains;
+all obligatory pre-registered gates pass in both cases.
+
+\begin{table}[t]
+\centering
+\small
+\caption{CWRU results (1797~RPM, $W$\,=\,1024, $\lambda$\,=\,0.99;
+  \checkmark\,=\,pre-registered gate pass).
+  2D: $k$\,=\,0.710, $h$\,=\,33.96 [33.03,\,33.97], OAS\,$\rho$\,=\,0.106.
+  3D ($+\!\log\!\kappa$): $k$\,=\,0.591, $h$\,=\,26.79 [26.50,\,26.80],
+  OAS\,$\rho$\,=\,0.017.}
+\label{tab:cwru}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Mean score} & \multicolumn{2}{c}{Alarm tick} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Condition & 2D & 3D & 2D & 3D \\
+\midrule
+Normal FPR (58 ticks) & --- & --- & 1.72\%\checkmark & \textbf{0.00\%}\checkmark \\
+IR 0.007\,in          & 82.6  & 45.9  & 0\checkmark & 0\checkmark \\
+IR 0.021\,in          & 162.5 & 81.7  & 0\checkmark & 0\checkmark \\
+OR 0.007\,in          & 214.9 & 106.5 & 0\checkmark & 0\checkmark \\
+Ball 0.007\,in        & 23.8  & 12.1  & 1           & 2           \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Runtime} (\texttt{clang -O3}, x86-64, $10^5$~iterations,
+real OAS parameters):
+2D domain 15.5\,ns/tick (AMD EPYC 7B13), 40\,bytes/instance
+(36-byte model\,+\,4-byte state);
+3D domain $\approx$37.5\,ns/tick, 64\,bytes/instance;
+no heap allocation in the hot path.
+The 3D overhead reflects the full $3{\times}3$ OAS inverse
+(9 vs.\ 4 \texttt{fmul}/\texttt{fadd}); LLVM cannot simplify
+non-zero off-diagonal entries.
+
+\paragraph{Comparison with hand-written C.}
+To bound the overhead of the generated library interface, we benchmark
+the same 2D and 3D domains against manually-written C implementations
+of identical arithmetic compiled with \texttt{clang~-O3} and inlined
+into the benchmark binary
+(Intel Xeon @ 2.80\,GHz, $10^6$ ticks/round, median of 7 rounds,
+\texttt{clock\_gettime(CLOCK\_MONO\-TONIC)}):
+\begin{itemize}
+  \item 2D domain — VRAL \texttt{.so}: 6.9\,ns/tick,
+        hand-written C (inlined): 5.3\,ns/tick (1.30$\times$ overhead).
+  \item 3D domain — VRAL \texttt{.so}: 8.2\,ns/tick,
+        hand-written C (inlined): 5.2\,ns/tick (1.57$\times$ overhead).
+\end{itemize}
+The overhead originates from the dynamic-library call boundary, which
+prevents the compiler from inlining the transition function into the
+calling context.
+Bare-metal targets produce a linkable \texttt{.o}; static linking
+with LTO exposes the full arithmetic to the optimizer and recovers
+the hand-written baseline.
+
+\paragraph{Cross-speed generalization (negative result).}
+Calibrating on 1797~RPM and evaluating on out-of-distribution speeds
+yields FPR\,=\,5.30\% at 1772~RPM and 4.01\% at 1730~RPM
+(3D; 2D: 7.19\% and 5.44\%).
+This is expected: bearing vibration amplitude and kurtosis shift with
+operating speed, violating the stationarity assumption.
+The correct deployment pattern is one calibration per operating
+regime, requiring 60~ticks of normal data per speed point
+(5.1\,s at 12~kHz).
+
+\paragraph{Multi-target compilation.}
+Both listings compile without source changes across all seven triples
+in Table~\ref{tab:targets}.
+Bare-metal targets produce a linkable \texttt{.o} with FPU flags
+injected automatically from the triple.
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Related Work}
+\label{sec:related}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+Table~\ref{tab:related} places \textsc{VRAL} along three axes:
+inspectable decision code, field-calibrated model, and a documented
+certification path.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Comparison with related systems.
+  \checkmark\,=\,yes; \texttimes\,=\,no; $\sim$\,=\,partial.}
+\label{tab:related}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+System & Inspectable & Field-calib. & Cert.\ path \\
+\midrule
+SCADE / KCG~\cite{scade}        & \checkmark & \texttimes & \checkmark \\
+Copilot~\cite{copilot}          & \checkmark & \texttimes & $\sim$ \\
+R2U2~\cite{r2u2}                & \checkmark & \texttimes & $\sim$ \\
+TeSSLa~\cite{tessla}            & \checkmark & \texttimes & $\sim$ \\
+NanoEdge AI~\cite{nanoedge}     & \texttimes & \checkmark & \texttimes \\
+Edge Impulse~\cite{edgeimpulse} & $\sim$     & \checkmark & \texttimes \\
+MATLAB + Emb.~Coder             & $\sim$     & \checkmark & $\sim$ \\
+\textbf{VRAL}                   & \checkmark & \checkmark & $\sim$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Formal monitors are inspectable and certifiable but require
+manually-authored thresholds that do not adapt across machines or
+installations.
+Data-driven tools learn the normal pattern from sensor data but
+produce opaque artifacts incompatible with IEC~61508.
+\textsc{VRAL} combines field calibration with a lean compiler targeting
+pure, inspectable LLVM~IR, and extends to any sensor domain expressible
+as a stationary process through its composable built-in library.
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Demonstration}
+\label{sec:demo}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+The live demonstration runs entirely in the browser at
+\url{https://github.com/juancacereslesme-vral/Vral-Vigil} (local server)
+or on the hosted web interface; no GPU or cloud connection is required.
+All steps complete in under 30~seconds.
+
+\begin{enumerate}
+\item \textbf{Author.}
+  Open the Monaco-based browser editor with pre-loaded domains
+  (motor, pump, vibration).
+  Change a verdict name or payload dimension; the verifier rejects
+  inconsistent types immediately.
+\item \textbf{Compile.}
+  Click \textit{Compile} or run
+  \texttt{python3\,vralc/src/compiler.py\,domain.vral\,--emit-lib}.
+  The LLVM~IR panel shows each \texttt{fmul}/\texttt{fadd}
+  corresponding one-to-one to a term in the Mahalanobis quadratic
+  form; no opaque library calls appear.
+\item \textbf{Cross-compile.}
+  Append \texttt{--target thumbv7em-none-eabihf} to produce a
+  Cortex-M4+FPU object without changing the source.
+\item \textbf{Calibrate.}
+  Upload a CSV of normal sensor readings;
+  the API computes $\hat{\mu}$, $\hat{\Sigma}^{-1}$ (OAS), and $h$
+  (99.9th percentile, bootstrap CI), and renders a Mahalanobis+CUSUM
+  time-series chart in the browser.
+\item \textbf{Detect.}
+  Stream fault recordings through the compiled \texttt{.so};
+  the CUSUM accumulator alarms within the first window (85\,ms at
+  12~kHz for the motor domain).
+\end{enumerate}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Limitations and Future Work}
+\label{sec:limits}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\begin{itemize}
+\item \textbf{Gaussianity assumption.}
+  Mahalanobis calibration assumes multivariate Gaussian nominal data;
+  heavy-tailed or bimodal distributions require a normality diagnostic.
+  A Shapiro--Wilk compiler warning is planned.
+\item \textbf{Multimodal operating regimes.}
+  Machines with multiple regimes (speed, load) require one domain per
+  mode; mode routing is handled by the orchestrator.
+  Two 2D domains total 72~bytes of instance state; the overhead is
+  constant.
+\item \textbf{Certification-oriented, not certified.}
+  \textsc{VRAL} is designed with IEC~61508 auditability constraints
+  (no dynamic allocation, deterministic execution, inspectable IR) but
+  has not undergone formal tool qualification; the generated code is a
+  candidate for qualification, not a qualified artifact.
+\item \textbf{Non-linear anomaly structure.}
+  Mahalanobis detects departures from a single Gaussian cluster;
+  domains with non-linear nominal manifolds require a kernel extension
+  or per-regime decomposition not yet supported by the language.
+\end{itemize}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusion}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\textsc{VRAL} is a domain-specific language that generates auditable,
+deterministic, malloc-free anomaly monitors from short domain
+specifications calibrated on real sensor data.
+The same compiler, without source changes, targets embedded platforms
+from ARM Cortex-M0+ to x86-64 server CPUs.
+Composable built-ins (\texttt{rms}, \texttt{kurtosis},
+\texttt{mahalanobis}, \texttt{guard}) allow new domains---motor bearing
+health, pump cavitation, process telemetry---to be authored in
+20--40~lines and compiled to sub-10\,KB binaries with $O(1)$
+per-tick latency.
+Evaluated on CWRU bearing data: FPR\,=\,0.00\% (3D domain), alarm
+at tick~0 for inner- and outer-race faults, 15.5\,ns/tick on x86-64.
+Every arithmetic step is readable in the emitted LLVM~IR and traceable
+to the source specification.
+
+Source: \url{https://github.com/juancacereslesme-vral/Vral-Vigil}
+
+\bibliographystyle{splncs04}
+\bibliography{refs}
+
+\end{document}

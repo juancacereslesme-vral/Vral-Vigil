@@ -1,0 +1,41 @@
+// test_nb.vral — dominios de reducción de vecindad
+// Dominio 1: consenso por voto (nb_count, nb_vote)
+// Dominio 2: fusión de sensores (nb_max, nb_min, nb_mean)
+domain Consensus
+    verdicts NORMAL ANOMALIA
+    payload Float32[1]
+    neighborhood spatial max 4
+    model Quorum
+        threshold Float32
+        quorum    Float32
+    end
+    transition c neighbors
+        vote  = nb_vote(model.threshold)
+        total = nb_count()
+        vote / total >= model.quorum -> ANOMALIA
+        else -> NORMAL
+    end
+    coherence prev next
+        true
+    end
+end
+
+domain SensorFusion
+    verdicts NORMAL DERIVA
+    payload Float32[1]
+    neighborhood spatial max 8
+    model Bounds
+        lo Float32
+        hi Float32
+    end
+    transition c neighbors
+        avg  = nb_mean()
+        peak = nb_max()
+        peak >= model.hi -> DERIVA
+        avg >= model.lo -> NORMAL
+        else -> DERIVA
+    end
+    coherence prev next
+        true
+    end
+end

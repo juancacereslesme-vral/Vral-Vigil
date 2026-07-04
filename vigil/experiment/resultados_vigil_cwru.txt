@@ -1,0 +1,22 @@
+VIGIL C1-real — CWRU Bearing Benchmark 1797 RPM
+============================================================
+Ventana: 1024 muestras/tick (85 ms)
+Cal: 120 ticks | Held-out: 60 | FPR-test: 58
+k=0.7103  h=33.9594 [95%CI 33.0317,33.9728]  decay=0.99  clip=2.6822
+
+FPR test (sano, 58 ticks): 0 falsas alarmas  FPR=0.00%
+
+--- Detección de fallos ---
+  IR_7  (inner race 0.007"): alarm_tick=18  score_mean=82.617  ticks=118  gate=PASA
+  IR_21 (inner race 0.021"): alarm_tick=18  score_mean=162.469  ticks=119  gate=PASA
+  OR_7  (outer race 0.007"): alarm_tick=18  score_mean=214.911  ticks=119  gate=PASA
+  Ball_7 (ball 0.007"): alarm_tick=18  score_mean=23.843  ticks=119  gate=n/a
+
+============================================================
+GATE (criterios pre-registrados):
+  FPR < 5%     (0.00%): PASA
+  IR_7  alarma ≤30 ticks: PASA
+  IR_21 alarma ≤20 ticks: PASA
+  OR_7  alarma ≤30 ticks: PASA
+
+  VEREDICTO FINAL: ÉXITO

@@ -1,0 +1,20 @@
+domain DomainExample
+    verdicts NORMAL ANOMALIA INVALIDO
+    neighborhood temporal
+    payload Float32[8]
+    model Mahalanobis
+        mean    Float32[8]
+        inv_cov Float32[8,8]
+        delta   Float32
+    end
+    transition c
+        score = mahalanobis(c.payload, model.mean, model.inv_cov)
+        anynonfinite(c.payload) -> INVALIDO
+        nonfinite(score)        -> INVALIDO
+        score < model.delta     -> NORMAL
+        else                    -> ANOMALIA
+    end
+    coherence prev next
+        true
+    end
+end

@@ -1,0 +1,32 @@
+// Dominio de prueba para intrínsicos DSP (rms, kurtosis) y guard.
+// Detecta anomalías vibracionales en un buffer de 4 features.
+domain VibrationHealth
+    verdicts NORMAL ALERT
+    payload Float32[4]
+    model Baseline
+        rms_thresh  Float32
+        kurt_thresh Float32
+        mean        Float32[4]
+        inv_cov     Float32[4,4]
+        k           Float32
+        h           Float32
+        decay       Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        guard rms(c.payload) > 0.0
+        rms_val  = rms(c.payload)
+        kurt_val = kurtosis(c.payload)
+        score    = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        rms_val > model.rms_thresh -> ALERT
+        kurt_val > model.kurt_thresh -> ALERT
+        state.s > model.h -> ALERT
+        else -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end

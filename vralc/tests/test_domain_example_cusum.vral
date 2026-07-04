@@ -1,0 +1,25 @@
+domain DomainExampleCusum
+    verdicts NORMAL ANOMALIA INVALIDO
+    neighborhood temporal
+    payload Float32[8]
+    model Mahalanobis
+        mean    Float32[8]
+        inv_cov Float32[8,8]
+        ref     Float32
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay*state.s + score - model.ref - model.k)
+        state.s > model.h -> ANOMALIA
+        else              -> NORMAL
+    end
+    coherence prev next
+        true
+    end
+end

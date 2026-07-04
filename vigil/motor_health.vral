@@ -1,0 +1,31 @@
+// motor_health.vral — VIGIL: monitor de salud de motor eléctrico rotativo
+//
+// Payload: 3 señales de bajo costo medidas por tick
+//   [0] vibración RMS (g)       — primer indicador de desgaste de rodamiento
+//   [1] corriente RMS (A)       — carga mecánica anormal / fallas eléctricas
+//   [2] temperatura (°C)        — fricción acumulada, sobrecarga térmica
+//
+// Motor: Mahalanobis sobre el baseline sano calibrado en campo.
+// La distancia >= delta dispara ALERTA. CUSUM sobre el score corre en el orquestador.
+// En producción, el .so corre en dispositivo embebido (Raspberry Pi / STM32H7).
+//
+// Certificabilidad: sin syscalls, sin alloc, tiempo y memoria constantes (A_SYS).
+// Diferencial vs NanoEdge/EdgeImpulse: código auditable, path a IEC 61508 / DO-178C.
+
+domain MotorHealth
+    verdicts NORMAL ALERTA
+    payload Float32[3]
+    model Baseline
+        mean    Float32[3]
+        inv_cov Float32[3,3]
+        delta   Float32
+    end
+    transition c
+        score = mahalanobis(c.payload, model.mean, model.inv_cov)
+        score >= model.delta -> ALERTA
+        else -> NORMAL
+    end
+    coherence prev next
+        true
+    end
+end

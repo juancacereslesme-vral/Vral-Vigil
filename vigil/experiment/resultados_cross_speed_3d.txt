@@ -1,0 +1,14 @@
+Cross-speed 3D — calibrado 1797 RPM, test 1772/1750/1730 RPM
+================================================================
+Modelo: VIGIL 3D log(Kurt_DE)  |  k=0.5908  h=26.7936 [26.5046,26.7950]
+Cal: 120 ticks 1797 RPM  |  OAS rho=0.0168
+
+  1797 RPM (in-dist, 58 ticks): FPR=0.00%  [referencia]
+  1772 RPM (472 ticks): FPR=5.30%  [25/472]  FALLA
+  1750 RPM: DATOS NO DISPONIBLES
+  1730 RPM (474 ticks): FPR=4.01%  [19/474]  PASA
+
+Interpretación:
+  FALLA esperada — modelo 3D speed-specific, igual que 2D.
+  Requiere recalibración por punto de operación.
+  Resultado publicable: negative result con contexto físico.

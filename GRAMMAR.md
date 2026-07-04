@@ -150,7 +150,7 @@ y en ese orden: primero `.field`, luego `[i]`.
 ## Intrínsecos certificados
 
 Todas las llamadas a funciones en expresiones deben ser uno de los siguientes intrínsecos.
-Cualquier otro nombre es rechazado por el verificador (Axioma A_Sys).
+Cualquier otro nombre es rechazado por el verificador (Axioma A2).
 
 | Intrínseco      | Aridad | Tipo de retorno | Descripción |
 |-----------------|--------|-----------------|-------------|
@@ -219,6 +219,12 @@ El nombre de la función es el nombre del dominio en minúsculas + `_transition`
 | Axioma | Garantía verificable en el IR |
 |--------|-------------------------------|
 | **A1** | Sin `malloc`/`calloc`/`new`. Solo `alloca` de tamaño fijo en tiempo de compilación (staging de arrays). Sin `free`. |
-| **A_Sys** | Solo llamadas a intrínsecos LLVM puros (`llvm.sqrt`, `llvm.maxnum`, `llvm.minnum`, `llvm.fabs`). Sin `call` a libc ni syscalls. |
-| **A3** | Existe una implementación de referencia Python/NumPy congelada. El harness diff-test verifica acuerdo con tolerancia relativa ≤ 10⁻⁴ sobre ≥ 400 entradas aleatorias. |
-| **A4** | Sin instrucciones `br` dependientes de datos. Todas las bifurcaciones se compilan a `fcmp + select`. Cuenta de instrucciones fija para un dominio dado. |
+| **A2** | Solo llamadas a intrínsecos LLVM puros (`llvm.sqrt`, `llvm.maxnum`, `llvm.minnum`, `llvm.fabs`). Sin `call` a libc ni syscalls. |
+| **A3** | Sin instrucciones `br` dependientes de datos en targets hard-float. Todas las bifurcaciones se compilan a `fcmp + select`. Targets softfloat reportan SOFTFLOAT, no PASS. |
+| **A4** | El estado (p.ej. el acumulador CUSUM) lo pasa el caller como puntero; el kernel no lo asigna ni retiene internamente. |
+
+Además de los cuatro axiomas verificados contra el disassembly, existe una
+implementación de referencia Python/NumPy congelada para cada dominio de
+ejemplo: el harness diff-test verifica acuerdo con tolerancia relativa
+≤ 10⁻⁴ sobre ≥ 400 entradas aleatorias (propiedad de correctitud, no un
+axioma independiente).

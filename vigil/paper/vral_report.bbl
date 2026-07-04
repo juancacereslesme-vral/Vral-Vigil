@@ -1,0 +1,64 @@
+\begin{thebibliography}{1}
+
+\bibitem{scade}
+{Ansys}.
+\newblock {SCADE Suite}: Qualified code generator (kcg) for iec~61508 sil~3 and
+  do-178c tql-1.
+\newblock
+  \url{https://www.ansys.com/products/embedded-software/ansys-scade-suite},
+  2024.
+
+\bibitem{cwru}
+{Case Western Reserve University}.
+\newblock Bearing data center.
+\newblock \url{https://engineering.case.edu/bearingdatacenter}, 2024.
+
+\bibitem{oas}
+Yilun Chen, Ami Wiesel, Yonina~C. Eldar, and Alfred~O. Hero.
+\newblock Shrinkage algorithms for {MMSE} covariance estimation.
+\newblock {\em IEEE Transactions on Signal Processing}, 58(10):5016--5029,
+  2010.
+
+\bibitem{tessla}
+Luc Decker, Daniel Thoma, Christoph Rensing, Yliès Falcone, and Dejan
+  Nickovic.
+\newblock {TeSSLa}: Runtime verification of non-synchronized real-time streams
+  on the {JVM}.
+\newblock In {\em Proceedings of the 34th ACM/SIGAPP Symposium on Applied
+  Computing (SAC)}, pages 1925--1933. ACM, 2019.
+
+\bibitem{edgeimpulse}
+Shawn Hymel, Colby Banbury, Daniel Situnayake, Alex Elium, Carl Ward, Mat
+  Kelcey, Mathijs Baaijens, Mateusz Majchrzycki, Jenny Plunkett, David
+  Tischler, et~al.
+\newblock Edge impulse: An mlops platform for tiny machine learning.
+\newblock {\em arXiv preprint arXiv:2212.03332}, 2022.
+
+\bibitem{neupane2023}
+Dhruv Neupane, Aalborg Soendergaard~Johansen, Torben Ankersen~Laub, Flemming
+  Danielsen, and Jesper Kjeldgaard-Christiansen.
+\newblock A systematic review of bearing fault detection using deep learning.
+\newblock {\em IEEE Access}, 11:53--72, 2023.
+
+\bibitem{copilot}
+Lee Pike, Nis Wegmann, Sebastian Niller, and Alwyn Goodloe.
+\newblock Copilot: Monitoring embedded systems.
+\newblock In {\em Innovations in Systems and Software Engineering}, volume~8,
+  pages 149--168. Springer, 2012.
+\newblock Available: \url{https://leepike.github.io/pubs/copilot_final.pdf}.
+
+\bibitem{r2u2}
+Thomas Reinbacher, Kristin~Yvonne Rozier, and Johann Schumann.
+\newblock Temporal-logic based runtime observer pairs for system health
+  management of real-time systems.
+\newblock In {\em Tools and Algorithms for the Construction and Analysis of
+  Systems (TACAS)}, volume 8413 of {\em LNCS}, pages 239--255. Springer, 2014.
+
+\bibitem{nanoedge}
+{STMicroelectronics}.
+\newblock {NanoEdge AI Library} for anomaly detection.
+\newblock
+  \url{https://wiki.st.com/stm32mcu/wiki/AI:NanoEdge_AI_Library_for_anomaly_detection_(AD)},
+  2024.
+
+\end{thebibliography}

@@ -1,0 +1,16 @@
+domain Particulas
+    verdicts VIVO MUERTO
+    neighborhood spatial
+    payload Float64[2]
+    model Centroide
+        mean  Float64[2]
+        delta Float64
+    end
+    transition c neighbors
+        distancia(c.payload, model.mean) < model.delta -> VIVO
+        else -> MUERTO
+    end
+    coherence prev next
+        true
+    end
+end

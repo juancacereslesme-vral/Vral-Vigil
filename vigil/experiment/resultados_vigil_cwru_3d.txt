@@ -1,0 +1,22 @@
+VIGIL 3D — CWRU Bearing Benchmark 1797 RPM (RMS_DE + RMS_FE + log(Kurt_DE))
+======================================================================
+Ventana: 1024 muestras/tick (85 ms)
+Cal: 120 ticks | Held-out: 60 | FPR-test: 58
+k=0.5908  h=26.7936 [95%CI 26.5046,26.7950]  decay=0.99
+
+FPR test (sano, 58 ticks): 0 falsas alarmas  FPR=0.00%
+
+--- Detección de fallos ---
+  IR_7  (inner race 0.007"): alarm_tick=0  score_mean=45.856  ticks=118  gate=PASA
+  IR_21 (inner race 0.021"): alarm_tick=0  score_mean=81.722  ticks=119  gate=PASA
+  OR_7  (outer race 0.007"): alarm_tick=0  score_mean=106.542  ticks=119  gate=PASA
+  Ball_7 (ball 0.007"): alarm_tick=2  score_mean=12.080  ticks=119  gate=n/a
+
+======================================================================
+GATE (mismos criterios pre-registrados que 2D):
+  FPR < 5%     (0.00%): PASA
+  IR_7  alarma ≤30 ticks: PASA
+  IR_21 alarma ≤20 ticks: PASA
+  OR_7  alarma ≤30 ticks: PASA
+
+  VEREDICTO FINAL: ÉXITO

@@ -1,0 +1,23 @@
+// Prueba de que `mahalanobis` es una primitiva GENÉRICA, no ARGOS-específica.
+// Dominio sin relación con detección de host: una compuerta de sensor 3D.
+// La matriz va como 3er argumento EXPLÍCITO y su campo se llama 'precision'
+// (no 'inv_cov'); el payload es [3] (no [8]). El compilador no conoce ARGOS.
+// Antes del desacople esto NO compilaba (el codegen/verifier exigían 'inv_cov').
+domain SensorGate
+    verdicts OK ALERTA
+    neighborhood spatial
+    payload Float32[3]
+    model Perfil
+        centro    Float32[3]
+        precision Float32[3,3]
+        umbral    Float32
+    end
+    transition c
+        d = mahalanobis(c.payload, model.centro, model.precision)
+        d >= model.umbral -> ALERTA
+        else              -> OK
+    end
+    coherence prev next
+        true
+    end
+end

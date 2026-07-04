@@ -1,0 +1,15 @@
+.git
+argos
+vigil
+benchmarks
+motor_fvral
+xsni
+Cybersecurity
+*.jsonl
+*.md
+*.toml
+*.log
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache

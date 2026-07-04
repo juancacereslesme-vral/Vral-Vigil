@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VRAL — Anomaly Detection DSL for Embedded Systems</title>
+  <style>
+    :root {
+      --bg: #0d1117; --surface: #161b22; --surface2: #1c2128;
+      --border: #30363d; --accent: #58a6ff;
+      --green: #3fb950; --red: #f85149; --yellow: #d29922;
+      --text: #e6edf3; --muted: #8b949e;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; line-height: 1.6; }
+
+    /* NAV */
+    nav {
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0;
+      background: rgba(13,17,23,.92); backdrop-filter: blur(8px);
+      z-index: 100;
+    }
+    .nav-brand { display: flex; align-items: center; gap: .75rem; }
+    .nav-brand h1 { font-size: 1.1rem; font-weight: 800; letter-spacing: -.03em; }
+    .badge { background: #1f6feb22; color: var(--accent); border: 1px solid #1f6feb55; font-size: .7rem; padding: .2em .6em; border-radius: 999px; font-weight: 600; }
+    .nav-links { display: flex; gap: 1.5rem; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: .875rem; transition: color .15s; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-burger { display: none; background: none; border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: .35rem .55rem; cursor: pointer; font-size: 1rem; }
+    .mobile-menu { display: none; flex-direction: column; border-bottom: 1px solid var(--border); background: var(--bg); padding: .75rem 2rem 1rem; gap: .75rem; }
+    .mobile-menu a { color: var(--muted); text-decoration: none; font-size: .9rem; }
+    .mobile-menu a:hover { color: var(--text); }
+    @media(max-width:640px) {
+      .nav-links { display: none; }
+      .nav-burger { display: block; }
+      .mobile-menu.open { display: flex; }
+    }
+
+    /* SECTIONS */
+    section { padding: 5rem 1.5rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+
+    /* HERO */
+    .hero-section {
+      padding: 6rem 1.5rem 5rem; text-align: center;
+      background: radial-gradient(ellipse 80% 50% at 50% -20%, #1f6feb18, transparent);
+    }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: #1f6feb15; border: 1px solid #1f6feb30;
+      color: var(--accent); font-size: .8rem; font-weight: 600;
+      padding: .3em .9em; border-radius: 999px; margin-bottom: 1.5rem;
+      letter-spacing: .03em; text-transform: uppercase;
+    }
+    .hero-section h2 {
+      font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800;
+      letter-spacing: -.04em; line-height: 1.1; margin-bottom: 1.25rem;
+    }
+    .hero-section h2 .hl { color: var(--accent); }
+    .hero-section .lead {
+      color: var(--muted); font-size: 1.1rem;
+      max-width: 560px; margin: 0 auto 2.5rem; line-height: 1.75;
+    }
+    .hero-cta { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+    .btn-primary {
+      background: var(--accent); color: #0d1117;
+      font-weight: 700; padding: .75rem 1.75rem;
+      border-radius: 8px; text-decoration: none; font-size: .95rem;
+      transition: opacity .15s; display: inline-block;
+    }
+    .btn-primary:hover { opacity: .85; }
+    .btn-ghost {
+      background: transparent; color: var(--text);
+      border: 1px solid var(--border); padding: .75rem 1.75rem;
+      border-radius: 8px; text-decoration: none; font-size: .95rem;
+      transition: border-color .15s; display: inline-block;
+    }
+    .btn-ghost:hover { border-color: var(--muted); }
+
+    /* SECTION LABELS */
+    .section-label {
+      font-size: .75rem; font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: .75rem;
+    }
+    .section-title {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 800; letter-spacing: -.03em; margin-bottom: 1rem;
+    }
+    .section-body {
+      color: var(--muted); font-size: 1rem; line-height: 1.75; max-width: 700px;
+    }
+    .section-body + .section-body { margin-top: .75rem; }
+
+    /* FEATURES GRID */
+    .features-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem; margin-top: 3rem;
+    }
+    .feature-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; }
+    .feature-icon { font-size: 1.5rem; margin-bottom: .75rem; }
+    .feature-card h4 { font-size: .9rem; font-weight: 700; margin-bottom: .4rem; }
+    .feature-card p { color: var(--muted); font-size: .83rem; line-height: 1.6; }
+
+    /* PIPELINE */
+    .how-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .pipeline {
+      display: flex; align-items: flex-start; gap: 0;
+      margin-top: 3rem; overflow-x: auto; padding-bottom: 1rem;
+    }
+    .pipe-step { flex: 1; min-width: 180px; text-align: center; position: relative; padding: 0 1rem; }
+    .pipe-step + .pipe-step::before {
+      content: '→'; position: absolute; left: -.6rem; top: 1.7rem;
+      color: var(--border); font-size: 1.3rem;
+    }
+    .pipe-num {
+      width: 2.5rem; height: 2.5rem;
+      background: #1f6feb22; border: 1px solid #1f6feb55;
+      color: var(--accent); font-weight: 800; font-size: .9rem;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      margin: 0 auto .75rem;
+    }
+    .pipe-step h4 { font-size: .9rem; font-weight: 700; margin-bottom: .4rem; }
+    .pipe-step p { color: var(--muted); font-size: .8rem; line-height: 1.5; }
+    .pipe-tag {
+      display: inline-block; margin-top: .6rem;
+      font-family: var(--font-mono); font-size: .7rem;
+      background: var(--bg); border: 1px solid var(--border);
+      padding: .15em .55em; border-radius: 4px; color: var(--green);
+    }
+    @media(max-width:640px) {
+      .pipeline { flex-direction: column; align-items: center; gap: 2rem; }
+      .pipe-step + .pipe-step::before { display: none; }
+      .pipe-step { min-width: 100%; }
+    }
+
+    /* LEARN */
+    .learn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2.5rem; }
+    @media(max-width:640px) { .learn-grid { grid-template-columns: 1fr; } }
+    .learn-list { list-style: none; }
+    .learn-list li {
+      display: flex; align-items: flex-start; gap: .75rem;
+      padding: .65rem 0; border-bottom: 1px solid var(--border);
+      font-size: .875rem; color: var(--muted);
+    }
+    .learn-list li:last-child { border-bottom: none; }
+    .learn-list li::before { content: '→'; color: var(--accent); font-weight: 700; flex-shrink: 0; margin-top: .05rem; }
+    .learn-list li strong { color: var(--text); }
+
+    /* DEMO */
+    .demo-header { text-align: center; margin-bottom: 3rem; }
+    .demo-header .section-body { margin: 0 auto; }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    @media(max-width:700px) { .cards { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; }
+    .card h3 { font-size: .95rem; font-weight: 700; margin-bottom: .5rem; display: flex; align-items: center; gap: .5rem; }
+    .card > p { color: var(--muted); font-size: .85rem; line-height: 1.55; margin-bottom: 1rem; }
+
+    /* FORMS */
+    label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .3rem; margin-top: .75rem; }
+    input[type=file], select, input[type=text] {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: .45rem .65rem; border-radius: 6px; font-size: .85rem;
+    }
+    input[type=file] { cursor: pointer; }
+    select { cursor: pointer; }
+    textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); padding: .6rem .8rem; border-radius: 6px;
+      font-family: var(--font-mono); font-size: .78rem; resize: vertical; line-height: 1.5;
+    }
+    button.action-btn {
+      width: 100%; margin-top: 1rem; padding: .6rem;
+      background: var(--accent); color: #0d1117; font-weight: 700;
+      border: none; border-radius: 6px; cursor: pointer; font-size: .9rem;
+      transition: opacity .15s;
+    }
+    button.action-btn:hover { opacity: .85; }
+    button.action-btn:disabled { opacity: .4; cursor: default; }
+    .result {
+      margin-top: 1rem; padding: .8rem; border-radius: 6px;
+      font-family: var(--font-mono); font-size: .75rem; white-space: pre-wrap;
+      word-break: break-all; display: none;
+    }
+    .result.ok  { background: #0d1f0d; border: 1px solid var(--green); color: var(--green); }
+    .result.err { background: #1f0d0d; border: 1px solid var(--red);   color: var(--red); }
+    .cal-info {
+      margin-top: 1.25rem; padding: 1rem;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      font-size: .78rem; color: var(--muted); line-height: 1.7;
+    }
+    .cal-info strong { color: var(--text); }
+    .cal-info em { color: var(--text); font-style: normal; font-weight: 600; }
+
+    /* Robust checkbox row */
+    .robust-row { display: flex; align-items: center; gap: .6rem; margin-top: .5rem; }
+    .robust-label { display: flex; align-items: center; gap: .45rem; font-size: .82rem; color: var(--muted); cursor: pointer; user-select: none; }
+    .robust-label input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+    .robust-label span { color: var(--text); }
+
+    /* Tooltip */
+    .tooltip {
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--surface2); border: 1px solid var(--border);
+      font-size: .7rem; color: var(--muted); cursor: default; flex-shrink: 0;
+    }
+    .tooltip-body {
+      display: none; position: absolute; left: 50%; bottom: calc(100% + 8px);
+      transform: translateX(-50%); width: 280px;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+      padding: .75rem .85rem; font-size: .76rem; color: var(--muted); line-height: 1.55;
+      z-index: 100; pointer-events: none; text-align: left;
+      box-shadow: 0 4px 16px rgba(0,0,0,.45);
+    }
+    .tooltip-body strong { color: var(--text); }
+    .tooltip-body em { color: var(--text); font-style: normal; }
+    .tooltip:hover .tooltip-body,
+    .tooltip:focus .tooltip-body { display: block; }
+    @media (max-width: 480px) {
+      .tooltip-body { left: auto; right: 0; transform: none; width: 240px; }
+    }
+
+    /* Compile button row */
+    .compile-btns { display: flex; gap: .6rem; flex-wrap: wrap; }
+    .btn-ir {
+      padding: .55rem 1.1rem; border-radius: 7px; font-size: .82rem; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--accent); background: transparent;
+      color: var(--accent); transition: all .15s;
+    }
+    .btn-ir:hover { background: var(--accent); color: #0d1117; }
+    .btn-ir:disabled { opacity: .4; cursor: default; }
+
+    /* IR panel */
+    .ir-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .5rem .85rem; background: var(--surface2);
+      border: 1px solid var(--border); border-bottom: none;
+      border-radius: 8px 8px 0 0; font-size: .75rem; color: var(--muted);
+    }
+    .ir-close {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: .85rem; padding: 0 .25rem; line-height: 1;
+    }
+    .ir-close:hover { color: var(--text); }
+    .ir-code {
+      margin: 0; padding: 1rem 1.1rem; overflow-x: auto; line-height: 1.55;
+      font-size: .73rem; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 0 0 8px 8px;
+      white-space: pre; max-height: 420px; overflow-y: auto;
+    }
+    /* IR syntax coloring */
+    .ir-kw   { color: #ff7b72; }   /* define, ret, alloca… */
+    .ir-type { color: #79c0ff; }   /* i32, float, ptr… */
+    .ir-str  { color: var(--green); }  /* strings / labels */
+    .ir-cmt  { color: #8b949e; font-style: italic; }
+
+    /* Target note */
+    .target-note {
+      margin-top: .5rem; padding: .5rem .75rem;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      font-size: .76rem; color: var(--muted); line-height: 1.55;
+    }
+    .target-note strong { color: var(--text); }
+
+    /* FFI language tabs */
+    .ffi-section { margin-top: 2.5rem; }
+    .ffi-section h3 { font-size: .95rem; font-weight: 700; margin-bottom: .5rem; }
+    .ffi-section > p { font-size: .83rem; color: var(--muted); margin-bottom: 1.25rem; line-height: 1.6; }
+    .lang-tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 0; }
+    .lang-tab {
+      padding: .3rem .75rem; border-radius: 5px; font-size: .78rem; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--bg);
+      color: var(--muted); transition: all .15s;
+    }
+    .lang-tab.active, .lang-tab:hover { background: var(--accent); color: #0d1117; border-color: var(--accent); }
+    .lang-snippet { display: none; margin-top: .75rem; }
+    .lang-snippet.active { display: block; }
+    .lang-snippet pre {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 1rem 1.1rem; font-size: .78rem; overflow-x: auto; line-height: 1.6;
+    }
+    .ffi-note {
+      margin-top: 1rem; padding: .7rem 1rem;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      font-size: .76rem; color: var(--muted); line-height: 1.6;
+    }
+    .ffi-note strong { color: var(--text); }
+
+    /* RESOURCES */
+    .resources-section { background: var(--surface); border-top: 1px solid var(--border); }
+    .resources-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem; margin-top: 2.5rem;
+    }
+    .resource-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; text-decoration: none;
+      color: var(--text); transition: border-color .15s; display: block;
+    }
+    .resource-card:hover { border-color: var(--accent); }
+    .resource-card.disabled { opacity: .45; pointer-events: none; }
+    .rc-icon { font-size: 1.4rem; margin-bottom: .6rem; }
+    .resource-card h4 { font-size: .9rem; font-weight: 700; margin-bottom: .3rem; }
+    .resource-card p { color: var(--muted); font-size: .8rem; }
+
+    /* FOOTER */
+    footer { border-top: 1px solid var(--border); padding: 2rem; text-align: center; color: var(--muted); font-size: .8rem; }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+
+    /* UTILS */
+    .sep { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+    pre { font-family: var(--font-mono); font-size: .78rem; line-height: 1.65; color: #adbac7; overflow-x: auto; }
+    .kw { color: #ff7b72; } .cmt { color: var(--muted); } .num { color: #79c0ff; }
+    .spinner { display:inline-block; width:14px; height:14px; border:2px solid #0d1117;
+               border-top-color:transparent; border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:.4rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* CSV HELP */
+    .csv-help { margin-top: .6rem; padding: .75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; }
+    .csv-help p { color: var(--muted); font-size: .78rem; margin-bottom: .4rem; line-height: 1.6; }
+    .csv-help pre { color: var(--green); font-size: .73rem; }
+    .csv-dl { display:inline-block; margin-top:.5rem; color:var(--accent); font-size:.77rem; cursor:pointer; background:none; border:none; padding:0; text-decoration:underline; }
+
+    /* TERMS */
+    .tos-section { border-top: 1px solid var(--border); }
+    .tos-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2rem; }
+    @media(max-width:640px) { .tos-columns { grid-template-columns: 1fr; } }
+    .tos-block h4 { font-size: .85rem; font-weight: 700; margin-bottom: .5rem; }
+    .tos-block p, .tos-block li { color: var(--muted); font-size: .82rem; line-height: 1.7; }
+    .tos-block ul { padding-left: 1.2rem; }
+    .tos-block li { margin-bottom: .2rem; }
+
+    /* ── Hero split ──────────────────────────────────────────────────────────── */
+    .hero-split { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5rem; align-items: center; text-align: left; }
+    .hero-split h2 { text-align: left; }
+    .hero-split .lead { margin-left: 0; text-align: left; }
+    .hero-split .hero-cta { justify-content: flex-start; }
+    .hero-code-preview {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5), 0 0 0 1px rgba(88,166,255,.07);
+    }
+    .hero-code-hdr {
+      display: flex; align-items: center; gap: .4rem;
+      padding: .6rem 1rem; background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+    .hcd { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .hcd-r { background: #f85149; } .hcd-y { background: #d29922; } .hcd-g { background: #3fb950; }
+    .hero-code-fname { color: var(--muted); margin-left: .3rem; font-size: .72rem; font-family: var(--font-mono); }
+    .hero-code-badge {
+      margin-left: auto; background: #1f6feb18; border: 1px solid #1f6feb40;
+      color: var(--accent); font-size: .67rem; padding: .15em .5em; border-radius: 4px; font-weight: 600;
+    }
+    .hero-code-preview pre {
+      padding: 1rem 1.15rem; font-size: .71rem; line-height: 1.7;
+      margin: 0; background: transparent; color: var(--text); overflow-x: auto; white-space: pre;
+    }
+    @media (max-width: 820px) {
+      .hero-split { grid-template-columns: 1fr; text-align: center; }
+      .hero-split h2, .hero-split .lead { text-align: center; margin-left: auto; }
+      .hero-split .hero-cta { justify-content: center; }
+      .hero-code-preview { display: none; }
+    }
+
+    /* ── Card polish ─────────────────────────────────────────────────────────── */
+    .card { box-shadow: 0 1px 4px rgba(0,0,0,.25); transition: box-shadow .2s, border-color .2s; }
+    .card:hover { border-color: rgba(88,166,255,.3); box-shadow: 0 0 0 1px rgba(88,166,255,.12), 0 4px 16px rgba(0,0,0,.3); }
+    .feature-card {
+      border-top: 2px solid transparent;
+      box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: box-shadow .2s, border-color .2s;
+    }
+    .feature-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+    .feature-card:nth-child(1) { border-top-color: var(--accent); }
+    .feature-card:nth-child(2) { border-top-color: var(--green); }
+    .feature-card:nth-child(3) { border-top-color: var(--yellow); }
+    .feature-card:nth-child(4) { border-top-color: #bc8cff; }
+    .feature-card:nth-child(5) { border-top-color: #f97316; }
+
+    /* ── Section title accent line ───────────────────────────────────────────── */
+    .section-title::after {
+      content: ''; display: block; width: 2.5rem; height: 2px;
+      background: var(--accent); border-radius: 2px; margin-top: .55rem;
+    }
+
+    /* ── Comparison table ────────────────────────────────────────────────────── */
+    .compare-wrap { overflow-x: auto; margin-top: 2.5rem; border-radius: 10px; border: 1px solid var(--border); }
+    .compare-table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+    .compare-table th {
+      padding: .65rem 1.1rem; text-align: left; font-weight: 700; font-size: .72rem;
+      letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+      background: var(--surface2); border-bottom: 1px solid var(--border);
+    }
+    .compare-table th.th-vral { color: var(--accent); }
+    .compare-table td { padding: .55rem 1.1rem; border-bottom: 1px solid #30363d66; }
+    .compare-table tr:last-child td { border-bottom: none; }
+    .compare-table td:first-child { color: var(--text); font-weight: 600; font-size: .8rem; }
+    .compare-table td.v-vral { color: var(--text); }
+    .compare-table td.v-other { color: var(--muted); }
+    .compare-table tr:nth-child(even) td { background: rgba(255,255,255,.018); }
+    .chk { color: var(--green); font-weight: 700; }
+    .crs { color: var(--red); font-weight: 700; }
+    .prt { color: var(--yellow); }
+
+    /* ── Demo step guide ─────────────────────────────────────────────────────── */
+    .demo-steps {
+      display: flex; align-items: center; gap: .6rem; margin-bottom: 2rem;
+      flex-wrap: wrap; justify-content: center;
+      padding: .85rem 1.25rem; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px;
+    }
+    .demo-step { display: flex; align-items: center; gap: .5rem; font-size: .82rem; color: var(--muted); }
+    .demo-step-num {
+      background: var(--accent); color: #0d1117; font-weight: 800;
+      width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: .7rem;
+    }
+    .demo-step strong { color: var(--text); }
+    .demo-sep { color: var(--border); padding: 0 .2rem; }
+
+    /* ── IR showcase in pipeline ─────────────────────────────────────────────── */
+    .ir-showcase { margin-top: 2.5rem; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .ir-showcase-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .55rem 1rem; background: var(--surface2);
+      border-bottom: 1px solid var(--border); font-size: .74rem;
+    }
+    .ir-showcase-title { color: var(--muted); }
+    .ir-showcase-title span { color: var(--accent); font-weight: 600; }
+    .ir-showcase-body {
+      padding: 1rem 1.25rem; background: var(--bg);
+      font-family: var(--font-mono); font-size: .71rem; line-height: 1.65;
+      overflow-x: auto; white-space: pre;
+    }
+    .ir-toggle {
+      background: none; border: 1px solid var(--border); color: var(--accent);
+      font-size: .72rem; padding: .18em .6em; border-radius: 4px; cursor: pointer;
+      transition: background .15s;
+    }
+    .ir-toggle:hover { background: var(--surface); }
+
+    /* ── Monaco editor container ────────────────────────────────────────────── */
+    .monaco-wrap {
+      margin-top: .75rem; border: 1px solid var(--border); border-radius: 6px;
+      overflow: hidden; height: 252px;
+      display: none;  /* oculto hasta que Monaco cargue exitosamente */
+    }
+    /* #vral-text visible por defecto — Monaco lo oculta cuando está listo */
+
+    /* ── Performance badges ─────────────────────────────────────────────────── */
+    .perf-badges { display: flex; gap: .45rem; flex-wrap: wrap; margin-top: .85rem; }
+    .perf-badge {
+      display: inline-flex; align-items: center; gap: .3rem;
+      font-size: .71rem; font-weight: 600; padding: .18em .6em; border-radius: 4px;
+      background: var(--bg); border: 1px solid var(--border); color: var(--muted);
+    }
+    .perf-badge.grn { border-color: #3fb95044; color: var(--green); background: #3fb95010; }
+    .perf-badge.blu { border-color: #58a6ff44; color: var(--accent); background: #58a6ff0c; }
+
+    /* ── Anomaly chart ──────────────────────────────────────────────────────── */
+    .chart-wrap {
+      margin-top: 1.25rem; padding: 1rem;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      display: none;
+    }
+    .chart-wrap h4 {
+      font-size: .8rem; font-weight: 700; margin-bottom: .75rem; color: var(--muted);
+      letter-spacing: .02em;
+    }
+
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <h1>VRAL</h1>
+    <span class="badge">v0.2 alpha</span>
+  </div>
+  <div class="nav-links">
+    <a href="#what">What is VRAL?</a>
+    <a href="#how">How it works</a>
+    <a href="#demo">Try it live</a>
+    <a href="#ffi">Languages</a>
+    <a href="#learn">Concepts</a>
+    <a href="https://github.com/juancacereslesme-vral/Vral-Vigil" target="_blank">GitHub ↗</a>
+  </div>
+  <button class="nav-burger" onclick="toggleMobileMenu()" aria-label="Menu">☰</button>
+</nav>
+<div class="mobile-menu" id="mobile-menu">
+  <a href="#what" onclick="closeMobileMenu()">What is VRAL?</a>
+  <a href="#how" onclick="closeMobileMenu()">How it works</a>
+  <a href="#demo" onclick="closeMobileMenu()">Try it live</a>
+  <a href="#ffi" onclick="closeMobileMenu()">Languages</a>
+  <a href="#learn" onclick="closeMobileMenu()">Concepts</a>
+  <a href="https://github.com/juancacereslesme-vral/Vral-Vigil" target="_blank">GitHub ↗</a>
+</div>
+
+<!-- HERO -->
+<section class="hero-section">
+  <div class="container">
+    <div class="hero-split">
+      <div class="hero-text">
+        <div class="hero-eyebrow">Open source · Free for students &amp; researchers</div>
+        <h2>
+          Write the spec.<br>
+          <span class="hl">Get native code.</span>
+        </h2>
+        <p class="lead">
+          VRAL is a tiny language that turns an anomaly detection spec into a
+          <strong style="color:var(--text)">deterministic, no-malloc binary</strong>
+          — callable from C, Python, Julia, Rust or Go.
+          One spec compiles to 9 targets: Linux servers, Raspberry Pi, STM32, RP2040, ESP32-C3.
+        </p>
+        <div class="hero-cta">
+          <a href="#demo" class="btn-primary">Try it live →</a>
+          <a href="https://github.com/juancacereslesme-vral/Vral-Vigil" target="_blank" class="btn-ghost">View on GitHub</a>
+        </div>
+      </div>
+      <div class="hero-code-preview">
+        <div class="hero-code-hdr">
+          <span class="hcd hcd-r"></span><span class="hcd hcd-y"></span><span class="hcd hcd-g"></span>
+          <span class="hero-code-fname">motor_health.vral</span>
+          <span class="hero-code-badge">→ LLVM IR → .so</span>
+        </div>
+<pre><span class="kw">domain</span> MotorHealth
+  <span class="kw">verdicts</span> NORMAL ALERT
+  <span class="kw">payload</span>  Float32[<span class="num">3</span>]   <span class="cmt">// raw vibration samples</span>
+
+  <span class="kw">model</span> Baseline
+    mean    Float32[<span class="num">3</span>]
+    inv_cov Float32[<span class="num">3</span>,<span class="num">3</span>]
+    k  Float32   <span class="cmt">// CUSUM threshold</span>
+    h  Float32   <span class="cmt">// alarm level</span>
+    decay Float32
+  <span class="kw">end</span>
+
+  <span class="kw">state</span> Cusum
+    s Float32    <span class="cmt">// accumulator</span>
+  <span class="kw">end</span>
+
+  <span class="kw">transition</span> c
+    <span class="kw">guard</span> rms(c.payload) &gt; <span class="num">0.0</span>  <span class="cmt">// skip dead sensors</span>
+    score = mahalanobis(c.payload,
+                model.mean, model.inv_cov)
+    state.s := max(<span class="num">0.0</span>, model.decay
+                   * state.s + score - model.k)
+    state.s &gt; model.h -&gt; ALERT
+    <span class="kw">else</span>             -&gt; NORMAL
+  <span class="kw">end</span>
+<span class="kw">end</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHAT IS VRAL -->
+<section id="what">
+  <div class="container">
+    <div class="section-label">Overview</div>
+    <h2 class="section-title">What is VRAL?</h2>
+    <p class="section-body">
+      You write a <code>.vral</code> spec: <em>what data arrives per tick, what model parameters to use,
+      and what anomaly logic to apply.</em> The compiler turns it into LLVM IR and then a native
+      binary — <strong>no malloc, no system calls, deterministic O(1) tick.</strong>
+      On hard-float targets (x86-64, ARM64, Cortex-M4F/M7F) the hot path is branchless;
+      softfloat targets (Cortex-M0+, bare RISC-V) route float arithmetic through compiler-rt
+      and are not constant-time.
+      The same spec compiles for a Linux server or a bare-metal microcontroller.
+    </p>
+    <p class="section-body">
+      Calibration is independent from compilation. You train on clean CSV data once, get
+      <code>model.json</code>, and load it at startup. <strong>The certified binary never changes
+      when you recalibrate</strong> — auditors inspect the decision logic without touching the dataset.
+    </p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">📋</div>
+        <h4>Declarative specification</h4>
+        <p>Define domain, payload shape, statistical model, persistent state, and transition logic in a concise readable format.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <h4>Branchless execution (hard-float targets)</h4>
+        <p>No malloc, no syscalls. On hard-float targets (x86-64, ARM64, Cortex-M4F+) there are no data-dependent branches in the hot path — every tick runs in bounded deterministic time. Softfloat targets are O(1) but not constant-time due to compiler-rt float routines.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔍</div>
+        <h4>Auditable &amp; IEC 61508 compatible</h4>
+        <p>The binary is independent of training data. Auditors verify the decision logic without touching the dataset — designed for IEC 61508 evidence flow, not yet formally qualified.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <h4>Data-driven calibration</h4>
+        <p>Upload CSV from normal operation. The calibrator fits a multivariate Gaussian using OAS shrinkage and validates FPR on held-out data.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📡</div>
+        <h4>Built-in DSP primitives</h4>
+        <p><code>rms()</code>, <code>kurtosis()</code>, <code>mahalanobis()</code>, <code>norm()</code> — all loop-unrolled at compile time. <code>guard&nbsp;&lt;expr&gt;</code> skips the scoring step on ticks that fail the predicate — no false alarms during idle transients.</p>
+      </div>
+    </div>
+
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th class="th-vral">VRAL</th>
+            <th>TinyML (ONNX / TFLite)</th>
+            <th>Handwritten C</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Specification</td>
+            <td class="v-vral">Declarative DSL — 20–40 lines</td>
+            <td class="v-other">Python notebook + training loop</td>
+            <td class="v-other">Write C from scratch</td>
+          </tr>
+          <tr>
+            <td>Audit trail</td>
+            <td class="v-vral"><span class="chk">✓</span> LLVM IR + formal axioms</td>
+            <td class="v-other"><span class="crs">✗</span> Black-box weights</td>
+            <td class="v-other"><span class="prt">~</span> Depends on discipline</td>
+          </tr>
+          <tr>
+            <td>Constant-time</td>
+            <td class="v-vral"><span class="chk">✓</span> Guaranteed by compiler</td>
+            <td class="v-other"><span class="crs">✗</span> Runtime varies</td>
+            <td class="v-other"><span class="prt">~</span> Possible, but manual</td>
+          </tr>
+          <tr>
+            <td>Calibration</td>
+            <td class="v-vral"><span class="chk">✓</span> Automated from CSV</td>
+            <td class="v-other">Data scientist required</td>
+            <td class="v-other">Manual, error-prone</td>
+          </tr>
+          <tr>
+            <td>Multi-target</td>
+            <td class="v-vral"><span class="chk">✓</span> 9 targets, 1 spec</td>
+            <td class="v-other">Runtime per platform</td>
+            <td class="v-other">Rewrite or #ifdefs</td>
+          </tr>
+          <tr>
+            <td>Coherence axioms</td>
+            <td class="v-vral"><span class="chk">✓</span> Verified at compile time</td>
+            <td class="v-other"><span class="crs">✗</span></td>
+            <td class="v-other"><span class="crs">✗</span></td>
+          </tr>
+          <tr>
+            <td>Binary footprint</td>
+            <td class="v-vral">~4–8 KB</td>
+            <td class="v-other">50 KB – 2 MB runtime</td>
+            <td class="v-other">~4 KB (if done right)</td>
+          </tr>
+          <tr>
+            <td>Runtime vs hand-written C</td>
+            <td class="v-vral">6.9–8.2 ns/tick (.so, measured); bare-metal .o + LTO expected to match C (not yet measured)</td>
+            <td class="v-other">N/A (no equivalent)</td>
+            <td class="v-other">5.2–5.3 ns/tick (inlined, -O3)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how" class="how-section">
+  <div class="container">
+    <div class="section-label">Pipeline</div>
+    <h2 class="section-title">How it works</h2>
+    <p class="section-body">
+      Four steps from specification to deployed monitor. The compile path and calibrate path
+      are independent — the certified binary never changes when you recalibrate.
+    </p>
+
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-num">1</div>
+        <h4>Write the spec</h4>
+        <p>Author a <code>.vral</code> file declaring your domain, payload shape, model parameters, state, and transition logic.</p>
+        <span class="pipe-tag">.vral file</span>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">2</div>
+        <h4>Compile</h4>
+        <p>The VRAL compiler parses, type-checks, verifies coherence axioms, and emits LLVM IR → native <code>.so</code> for your target.</p>
+        <span class="pipe-tag">LLVM IR → .so + .h</span>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">3</div>
+        <h4>Calibrate</h4>
+        <p>Provide CSV of normal-operation data. The calibrator fits a multivariate Gaussian and tunes CUSUM k/h with bootstrap validation.</p>
+        <span class="pipe-tag">CSV → model.json</span>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">4</div>
+        <h4>Embed</h4>
+        <p>Call the generated function once per sensor tick from any language with FFI. Load <code>model.json</code> at startup. Zero runtime dependencies.</p>
+        <span class="pipe-tag">C · Python · Julia · Rust · Go</span>
+      </div>
+    </div>
+
+    <div class="ir-showcase">
+      <div class="ir-showcase-hdr">
+        <div class="ir-showcase-title">Step 2 generates → <span>LLVM IR</span> (real output, abbreviated)</div>
+        <button class="ir-toggle" onclick="toggleIRShowcase(this)">▾ Hide</button>
+      </div>
+      <div class="ir-showcase-body" id="ir-showcase-body"><span class="ir-cmt">; MotorHealth — generated by VRAL Compiler v0.2 (library mode, --emit-lib)</span>
+<span class="ir-cmt">; target triple = "x86_64-pc-linux-gnu"</span>
+
+<span class="ir-kw">define</span> dso_local <span class="ir-type">i8</span> <span class="ir-str">@motorhealth_transition</span>(
+    [<span class="ir-type">3 x float</span>] %payload, %ModelType %model, %StateType* %state_ptr) {
+<span class="ir-str">entry:</span>
+  <span class="ir-cmt">; Mahalanobis inlined — every fmul/fadd traceable to the quadratic form</span>
+  %score    = <span class="ir-kw">call</span> <span class="ir-type">float</span> <span class="ir-str">@mahalanobis</span>([<span class="ir-type">3 x float</span>] %payload, ...)
+  <span class="ir-cmt">; CUSUM update:  s_new = max(0, decay*s_old + score − k)</span>
+  %s_old    = <span class="ir-kw">load</span> <span class="ir-type">float</span>, %StateType* %state_ptr, align 4
+  %decay_s  = <span class="ir-kw">fmul</span> <span class="ir-type">float</span> %decay, %s_old
+  %shifted  = <span class="ir-kw">fadd</span> <span class="ir-type">float</span> %decay_s, %score
+  %minus_k  = <span class="ir-kw">fsub</span> <span class="ir-type">float</span> %shifted, %k
+  %s_new    = <span class="ir-kw">call</span> <span class="ir-type">float</span> @llvm.maxnum.f32(<span class="ir-type">float</span> 0.0, <span class="ir-type">float</span> %minus_k)
+  <span class="ir-kw">store</span> <span class="ir-type">float</span> %s_new, %StateType* %state_ptr, align 4
+  <span class="ir-cmt">; branchless verdict — select, never br i1 (no data-dependent jump)</span>
+  %alarm    = <span class="ir-kw">fcmp</span> ogt <span class="ir-type">float</span> %s_new, %h
+  %verdict  = <span class="ir-kw">select</span> <span class="ir-type">i1</span> %alarm, <span class="ir-type">i8</span> 2, <span class="ir-type">i8</span> 1  <span class="ir-cmt">; 2=ALERT  1=NORMAL</span>
+  <span class="ir-kw">ret</span> <span class="ir-type">i8</span> %verdict
+}</div>
+    </div>
+  </div>
+</section>
+
+<!-- LIVE DEMO -->
+<section id="demo">
+  <div class="container">
+    <div class="demo-header">
+      <div class="section-label">Live Demo</div>
+      <h2 class="section-title">Try VRAL in your browser</h2>
+      <p class="section-body">
+        No installation. The motor health example loads automatically — step through it below.
+      </p>
+    </div>
+
+    <div class="demo-steps">
+      <div class="demo-step">
+        <span class="demo-step-num">1</span>
+        <span><strong>Load</strong> an example or paste your <code>.vral</code></span>
+      </div>
+      <span class="demo-sep">→</span>
+      <div class="demo-step">
+        <span class="demo-step-num">2</span>
+        <span>Click <strong>👁 Preview IR</strong> to see the generated LLVM IR</span>
+      </div>
+      <span class="demo-sep">→</span>
+      <div class="demo-step">
+        <span class="demo-step-num">3</span>
+        <span><strong>Compile &amp; Download</strong> the <code>.so</code> + <code>.h</code> ZIP</span>
+      </div>
+    </div>
+
+    <div class="cards">
+
+      <!-- COMPILE CARD -->
+      <div class="card">
+        <h3>⚙ Compile <code>.vral</code></h3>
+        <p>Upload your spec or load an example → download a ZIP with <code>.so</code> + <code>.h</code> ready to embed in C, Python, Julia, Rust, Go, or any language with FFI.</p>
+
+        <label>.vral file</label>
+        <input type="file" id="vral-file" accept=".vral,.txt">
+
+        <label style="display:flex;justify-content:space-between;align-items:center;">
+          Or paste code
+          <select id="example-pick" onchange="loadExample(this.value)" style="width:auto;margin:0;padding:.25em .55em;font-size:.75rem;background:var(--surface);color:var(--accent);border:1px solid var(--accent);border-radius:4px;cursor:pointer;">
+            <option value="">Load example…</option>
+            <option value="motor">⚙ Motor health (industrial)</option>
+            <option value="pump">💧 Pump cavitation (rms + kurtosis + guard)</option>
+            <option value="aircraft">✈ Aircraft vibration (avionics)</option>
+            <option value="rocket">🚀 Rocket engine (space)</option>
+            <option value="f1">🏎 F1 powertrain (motorsport)</option>
+            <option value="wind">💨 Wind turbine (energy)</option>
+            <option value="server">🖥 Server health (IT/cloud)</option>
+          </select>
+        </label>
+        <textarea id="vral-text" rows="11" placeholder="domain MyDomain&#10;    verdicts NORMAL ALERT&#10;    payload Float32[3]&#10;    ...&#10;end"></textarea>
+        <div class="monaco-wrap" id="monaco-wrap"></div>
+
+        <label>Compilation target</label>
+        <select id="vral-target" onchange="updateTargetNote(this.value)">
+          <optgroup label="Linux → domain.so + domain.h">
+            <option value="x86_64-pc-linux-gnu">x86_64 — Linux / laptop / servidor (default)</option>
+            <option value="aarch64-linux-gnu">ARM64 — Raspberry Pi 4, Jetson Nano</option>
+            <option value="armv7-unknown-linux-gnueabihf">ARM32 hf — Orange Pi, Banana Pi, RPi Zero 2W (32-bit OS)</option>
+            <option value="armv7-unknown-linux-gnueabi">ARM32 sf — Linux ARM soft-float</option>
+          </optgroup>
+          <optgroup label="Bare-metal → domain.o + domain.h (linkar al firmware)">
+            <option value="thumbv7em-none-eabihf">Cortex-M4/M7 + FPU — STM32F4/H7, Teensy 4</option>
+            <option value="thumbv7em-none-eabi">Cortex-M4/M7 soft-float</option>
+            <option value="thumbv7m-none-eabi">Cortex-M3 — Blue Pill STM32F103, Arduino Due</option>
+            <option value="thumbv6m-none-eabi">Cortex-M0+ — Raspberry Pi Pico (RP2040), STM32F0</option>
+            <option value="riscv32-unknown-none-elf">RISC-V 32-bit — ESP32-C3, ESP32-C6</option>
+          </optgroup>
+        </select>
+        <div id="target-note" class="target-note" style="display:none"></div>
+
+        <div class="compile-btns">
+          <button class="action-btn" id="compile-btn" onclick="doCompile()">Compile &amp; Download</button>
+          <button class="btn-ir" id="ir-btn" onclick="doPreviewIR()">👁 Preview IR</button>
+          <button class="btn-ir" id="c-btn" onclick="doDownloadC()" title="C99 portable — compila con gcc, arm-none-eabi-gcc, Arduino IDE, Wokwi…">⬇ C source</button>
+          <button class="btn-ir" id="test-btn" onclick="doDownloadTest()" title="Harness de prueba C con assert() — compila con gcc y corre sin mock">⬇ Test harness</button>
+        </div>
+        <div class="perf-badges">
+          <span class="perf-badge grn">⚡ 0 bytes malloc</span>
+          <span class="perf-badge grn">⏱ O(1) per tick</span>
+          <span class="perf-badge blu">🔒 No syscalls</span>
+          <span class="perf-badge blu">📦 ~4–8 KB binary</span>
+        </div>
+        <div class="result" id="compile-result"></div>
+        <div id="ir-panel" style="display:none">
+          <div class="ir-header">
+            <span>LLVM IR — intermediate representation</span>
+            <button onclick="document.getElementById('ir-panel').style.display='none'" class="ir-close">✕</button>
+          </div>
+          <pre id="ir-content" class="ir-code"></pre>
+        </div>
+      </div>
+
+      <!-- CALIBRATE CARD -->
+      <div class="card">
+        <h3>📐 Calibrate model</h3>
+        <p>Upload a CSV of normal-operation data → download <code>model.json</code> with calibrated <code>mean</code>, <code>inv_cov</code>, <code>k</code> and <code>h</code> parameters.</p>
+
+        <label>CSV file — one row per tick, one column per feature</label>
+        <input type="file" id="cal-file" accept=".csv,.txt">
+        <div class="csv-help">
+          <p>Comma-separated · UTF-8 · optional header row · normal operation data only</p>
+<pre>feature_1,feature_2,feature_3
+1.2310,0.4502,2.1034
+1.1800,0.5120,2.0500
+1.3100,0.4800,1.9800</pre>
+          <button class="csv-dl" onclick="downloadSampleCsv()">↓ Download 3-feature sample CSV (300 rows)</button>
+        </div>
+
+        <label>Domain name</label>
+        <input type="text" id="cal-domain" value="MyDomain" placeholder="MyDomain">
+
+        <label>decay — CUSUM forgetting factor (0 &lt; decay ≤ 1)</label>
+        <input type="text" id="cal-decay" value="0.99" placeholder="0.99">
+
+        <div class="robust-row">
+          <label class="robust-label">
+            <input type="checkbox" id="cal-robust">
+            <span>Robust estimator (MCD)</span>
+          </label>
+          <span class="tooltip" tabindex="0">?
+            <span class="tooltip-body">
+              <strong>Minimum Covariance Determinant</strong> — fits the covariance matrix
+              using only the ~75% of samples that form the tightest cluster, ignoring
+              outliers. Use this when calibration data may contain up to ~30% contaminated
+              ticks (e.g., field recalibration on a running system).<br><br>
+              Default (<em>unchecked</em>) uses <strong>OAS shrinkage</strong>, which is
+              faster and more accurate when data is clean (factory baseline or certified
+              healthy state).
+            </span>
+          </span>
+        </div>
+
+        <button class="action-btn" id="cal-btn" onclick="doCalibrate()">Calibrate</button>
+        <div class="result" id="cal-result"></div>
+        <div class="chart-wrap" id="chart-wrap">
+          <h4>Mahalanobis score &amp; CUSUM — calibration data</h4>
+          <canvas id="anomaly-chart"></canvas>
+        </div>
+
+        <div class="cal-info">
+          <strong>What happens inside:</strong>
+          Shapiro-Wilk normality test →
+          OAS shrinkage <em>or</em> MCD robust fit on Σ →
+          Mahalanobis scoring → percentile-based CUSUM k/h →
+          bootstrap CI → FPR validation on held-out data.
+        </div>
+      </div>
+
+    </div>
+
+    <hr class="sep">
+
+    <!-- ANNOTATED EXAMPLE -->
+    <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem;">
+      <h3 style="font-size:.95rem; font-weight:700; margin-bottom:.35rem;">Annotated example — motor health monitoring</h3>
+      <p style="color:var(--muted); font-size:.83rem; margin-bottom:1.25rem; line-height:1.6;">
+        Load this in the compiler above to see it turn into LLVM IR and a shared library.
+        Every keyword is explained inline.
+      </p>
+<pre><span class="cmt">// motor_health.vral — bearing fault detection from vibration</span>
+<span class="kw">domain</span> MotorHealth
+    <span class="kw">verdicts</span> NORMAL ALERT           <span class="cmt">// possible outputs — space-separated, no commas</span>
+    <span class="kw">payload</span>  Float32[<span class="num">3</span>]              <span class="cmt">// input: [RMS_DE, RMS_FE, log(Kurtosis)]</span>
+
+    <span class="kw">model</span> Baseline                   <span class="cmt">// named parameter block — loaded at startup from model.json</span>
+        mean    Float32[<span class="num">3</span>]
+        inv_cov Float32[<span class="num">3</span>,<span class="num">3</span>]         <span class="cmt">// OAS-shrunk inverse covariance matrix</span>
+        k       Float32              <span class="cmt">// CUSUM reference value ≈ mean_score / 2</span>
+        h       Float32              <span class="cmt">// alarm threshold — tuned to target FPR</span>
+        decay   Float32              <span class="cmt">// forgetting factor — how fast old scores fade (0.99)</span>
+    <span class="kw">end</span>
+
+    <span class="kw">state</span> Cusum                      <span class="cmt">// persistent state across ticks — compiled into the .so</span>
+        s Float32                    <span class="cmt">// running CUSUM accumulator</span>
+    <span class="kw">end</span>
+
+    <span class="kw">transition</span> c                     <span class="cmt">// called once per sensor tick with current payload</span>
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(<span class="num">0.0</span>, model.decay * state.s + score - model.k)
+        state.s &gt; model.h -&gt; ALERT   <span class="cmt">// accumulated deviation exceeds threshold</span>
+        <span class="kw">else</span>              -&gt; NORMAL
+    <span class="kw">end</span>
+
+    <span class="kw">coherence</span> prev next              <span class="cmt">// compile-time axiom verified at every possible payload</span>
+        next[<span class="num">0</span>] &gt; <span class="num">0.0</span>               <span class="cmt">// RMS_DE must be positive — catches disconnected sensor</span>
+    <span class="kw">end</span>
+<span class="kw">end</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- FFI LANGUAGE SUPPORT -->
+<section id="ffi">
+  <div class="container">
+    <div class="section-label">Integration</div>
+    <h2 class="section-title">Call from any language</h2>
+    <p class="section-body">
+      The compiled <code>.so</code> exposes a standard C ABI — a plain function pointer
+      with no runtime, no GC, no allocator. Any language that can call a C function can
+      use it directly. The orchestrator (the code that calls <code>transition()</code>)
+      handles logging, alerting, and reporting.
+    </p>
+
+    <div class="ffi-section">
+      <div class="lang-tabs">
+        <button class="lang-tab active" onclick="showLang('c')">C</button>
+        <button class="lang-tab" onclick="showLang('cpp')">C++</button>
+        <button class="lang-tab" onclick="showLang('python')">Python</button>
+        <button class="lang-tab" onclick="showLang('julia')">Julia</button>
+        <button class="lang-tab" onclick="showLang('rust')">Rust</button>
+        <button class="lang-tab" onclick="showLang('go')">Go</button>
+      </div>
+
+      <div id="ffi-c" class="lang-snippet active">
+<pre><span class="cmt">// include the generated header — no other dependency</span>
+<span class="kw">#include</span> "domain.h"
+
+float state_s = 0.0f;   <span class="cmt">// persists between ticks — you own this memory</span>
+float payload[3] = { rms_de, rms_fe, log_kurt };
+
+int8_t verdict = motorhealth_transition(
+    payload, mean, inv_cov, k, h, decay, &amp;state_s);
+<span class="cmt">// verdict == 1 → NORMAL  |  verdict == 2 → ALERT</span></pre>
+      </div>
+
+      <div id="ffi-cpp" class="lang-snippet">
+<pre><span class="cmt">// C++ — include directly, the header already has extern "C" guards</span>
+<span class="kw">#include</span> "domain.h"
+<span class="kw">#include</span> &lt;array&gt;
+
+float state_s = 0.0f;
+std::array&lt;float, 3&gt; payload = { rms_de, rms_fe, log_kurt };
+
+auto verdict = motorhealth_transition(
+    payload.data(), mean.data(), inv_cov.data(), k, h, decay, &amp;state_s);</pre>
+      </div>
+
+      <div id="ffi-python" class="lang-snippet">
+<pre><span class="kw">import</span> ctypes, numpy <span class="kw">as</span> np, json
+
+lib   = ctypes.CDLL(<span class="str">"./domain.so"</span>)
+model = json.load(open(<span class="str">"model.json"</span>))
+
+F  = ctypes.c_float
+fn = lib.motorhealth_transition
+fn.restype  = ctypes.c_int8
+fn.argtypes = [ctypes.POINTER(F)] * 3 + [F, F, F, ctypes.POINTER(F)]
+
+state_s = ctypes.c_float(0.0)
+payload = (F * 3)(rms_de, rms_fe, log_kurt)
+mean    = (F * 3)(*model[<span class="str">"model"</span>][<span class="str">"mean"</span>])
+inv_cov = (F * 9)(*model[<span class="str">"model"</span>][<span class="str">"inv_cov"</span>])
+
+verdict = fn(payload, mean, inv_cov, model[<span class="str">"model"</span>][<span class="str">"k"</span>],
+             model[<span class="str">"model"</span>][<span class="str">"h"</span>], model[<span class="str">"model"</span>][<span class="str">"decay"</span>], state_s)</pre>
+      </div>
+
+      <div id="ffi-julia" class="lang-snippet">
+<pre><span class="kw">using</span> JSON3
+
+model   = JSON3.read(<span class="str">"model.json"</span>)
+mean    = Float32.(model.model.mean)
+inv_cov = Float32.(model.model.inv_cov)
+k, h, decay = Float32.((model.model.k, model.model.h, model.model.decay))
+
+state_s = Ref(Float32(0))   <span class="cmt"># persists between ticks</span>
+payload = Float32[rms_de, rms_fe, log_kurt]
+
+verdict = ccall((:motorhealth_transition, <span class="str">"./domain.so"</span>), Int8,
+    (Ptr{Float32}, Ptr{Float32}, Ptr{Float32}, Float32, Float32, Float32, Ptr{Float32}),
+    payload, mean, inv_cov, k, h, decay, state_s)
+<span class="cmt"># verdict == 1 → NORMAL  |  verdict == 2 → ALERT</span></pre>
+      </div>
+
+      <div id="ffi-rust" class="lang-snippet">
+<pre><span class="cmt">// build.rs: println!("cargo:rustc-link-lib=dylib=domain");</span>
+<span class="kw">extern</span> "C" {
+    <span class="kw">fn</span> motorhealth_transition(
+        payload: *<span class="kw">const</span> f32, mean: *<span class="kw">const</span> f32, inv_cov: *<span class="kw">const</span> f32,
+        k: f32, h: f32, decay: f32, state: *<span class="kw">mut</span> f32,
+    ) -> i8;
+}
+
+<span class="kw">let mut</span> state_s: f32 = 0.0;
+<span class="kw">let</span> verdict = <span class="kw">unsafe</span> {
+    motorhealth_transition(
+        payload.as_ptr(), mean.as_ptr(), inv_cov.as_ptr(),
+        k, h, decay, &amp;<span class="kw">mut</span> state_s,
+    )
+};</pre>
+      </div>
+
+      <div id="ffi-go" class="lang-snippet">
+<pre><span class="cmt">// #cgo LDFLAGS: -L. -ldomain -Wl,-rpath,.
+// #include "domain.h"
+import "C"</span>
+<span class="kw">import</span> "unsafe"
+
+<span class="kw">var</span> stateS C.float = 0
+payload := []C.float{C.float(rmsDe), C.float(rmsFe), C.float(logKurt)}
+
+verdict := C.motorhealth_transition(
+    &amp;payload[0], &amp;mean[0], &amp;invCov[0],
+    C.float(k), C.float(h), C.float(decay), &amp;stateS,
+)</pre>
+      </div>
+
+      <div class="ffi-note">
+        <strong>MicroPython (bare-metal):</strong> MicroPython cannot load <code>.so</code> files —
+        it has no dynamic linker. For ESP32 / RP2040 / STM32 targets, compile with
+        <code>thumbv7em-none-eabihf</code> to get a <code>.o</code> that you link statically
+        into custom MicroPython firmware as a native C module. This is an advanced workflow
+        requiring a custom firmware build. For simpler hardware integration, use a
+        Raspberry Pi (full Linux + CPython) with the Python snippet above.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- KNOWN RESULTS & LIMITATIONS -->
+<section id="results">
+  <div class="container">
+    <div class="section-label">Evidence &amp; Limitations</div>
+    <h2 class="section-title">What we know (and what we don't)</h2>
+    <p class="section-body">
+      VRAL has been validated on one public benchmark dataset (CWRU Bearing, 1797 RPM, 12 kHz).
+      Results are reproducible but narrow — honest scoping matters more than overclaiming.
+    </p>
+
+    <div class="tos-columns">
+      <div class="tos-block">
+        <h4>What the CWRU benchmark shows</h4>
+        <ul>
+          <li>FPR&nbsp;=&nbsp;0.00% (3D domain), FPR&nbsp;=&nbsp;1.72% (2D) on held-out normal data</li>
+          <li>Alarm at tick&nbsp;0 for inner-race and outer-race faults at 0.021&nbsp;in and 0.028&nbsp;in</li>
+          <li>15.5&nbsp;ns/tick on AMD EPYC 7B13; 6.9–8.2&nbsp;ns/tick on Intel Xeon</li>
+          <li>40–64 bytes/instance; zero heap allocation in the hot path</li>
+        </ul>
+        <p style="font-size:.8rem; color:var(--muted); margin-top:.6rem;">
+          Alarm at tick&nbsp;0 means the fault signature in CWRU is far outside the normal
+          distribution — the CUSUM accumulator is never exercised. This is a
+          <strong>smoke test</strong>, not a degradation study.
+        </p>
+      </div>
+      <div class="tos-block">
+        <h4>Known limitations</h4>
+        <ul>
+          <li><strong>Cross-speed generalization fails.</strong> Calibrated at 1797&nbsp;RPM,
+              evaluated at 1772&nbsp;RPM → FPR&nbsp;=&nbsp;5.30%; at 1730&nbsp;RPM →
+              FPR&nbsp;=&nbsp;4.01% (3D). Bearing signatures shift with operating speed — one
+              calibration per speed regime is required (≥60&nbsp;ticks of clean data per point).</li>
+          <li><strong>No production validation.</strong> All results are on CWRU, an academic
+              benchmark. Field validation on real industrial hardware has not been performed.</li>
+          <li><strong>Static model.</strong> VRAL does not retrain or adapt online after deployment.</li>
+          <li><strong>Softfloat targets are not constant-time.</strong> Cortex-M0+, bare RISC-V
+              without F-extension route float ops through compiler-rt; timing is data-dependent.</li>
+          <li><strong>Bare-metal + LTO parity is expected but not measured.</strong> The 1.30–1.57×
+              overhead vs hand-written C applies to <code>.so</code> only; <code>.o</code> + LTO
+              should recover parity but has not been benchmarked.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONCEPTS TO LEARN -->
+<section id="learn">
+  <div class="container">
+    <div class="section-label">Education</div>
+    <h2 class="section-title">Concepts you can explore with VRAL</h2>
+    <p class="section-body">
+      VRAL is designed to be a hands-on teaching tool. Each component exposes a different
+      area of systems engineering and applied statistics that students rarely see end-to-end
+      in a single project.
+    </p>
+
+    <div class="learn-grid">
+      <ul class="learn-list">
+        <li><strong>DSL design &amp; compilation</strong> — how a declarative spec compiles to LLVM IR and native machine code</li>
+        <li><strong>Mahalanobis distance</strong> — multivariate anomaly scoring using the inverse covariance matrix</li>
+        <li><strong>CUSUM control charts</strong> — stateful cumulative sum for detecting statistical shifts over time</li>
+        <li><strong>OAS shrinkage</strong> — Oracle Approximating Shrinkage for stable Σ⁻¹ estimation from small samples</li>
+        <li><strong>MCD robust estimation</strong> — Minimum Covariance Determinant for covariance fitting when up to ~30% of calibration data may be contaminated</li>
+        <li><strong>Bootstrap confidence intervals</strong> — non-parametric uncertainty quantification for k and h</li>
+      </ul>
+      <ul class="learn-list">
+        <li><strong>Embedded constraints</strong> — no malloc, no syscalls; branchless hot path on hard-float targets; O(1) on all targets</li>
+        <li><strong>Auditability vs. adaptability</strong> — separating the certified binary from the calibration dataset</li>
+        <li><strong>Coherence axioms</strong> — formal correctness properties verified at compile time (e.g., sensor always positive)</li>
+        <li><strong>Multi-target compilation</strong> — same spec compiles for x86_64, ARM64, ARM32, Cortex-M0+ through M7, and RISC-V 32-bit bare-metal</li>
+        <li><strong>Functional safety basics</strong> — FPR testing, Shapiro-Wilk normality, IEC 61508 traceability</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- TERMS OF SERVICE -->
+<section id="terms" class="tos-section">
+  <div class="container">
+    <div class="section-label">Legal</div>
+    <h2 class="section-title">License &amp; Terms of Use</h2>
+    <p class="section-body">
+      VRAL uses a <strong style="color:var(--text)">dual license</strong> model:
+      open source under <strong style="color:var(--text)">AGPL-3.0</strong> for
+      open-source projects, and a <strong style="color:var(--text)">commercial license</strong>
+      for proprietary products that cannot comply with AGPL copyleft.
+    </p>
+
+    <div class="tos-columns">
+      <div class="tos-block">
+        <h4>AGPL-3.0 — free if your project is open source</h4>
+        <ul>
+          <li>Use, study, and modify the compiler and calibrator freely</li>
+          <li>Embed generated <code>.so</code> files in your own projects</li>
+          <li>Research, education, and experimentation — no restrictions</li>
+          <li>Distribute your application — as long as its source is also open</li>
+        </ul>
+        <p style="margin-top:.7rem; font-size:.8rem; color:var(--muted);">
+          Full text: <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" style="color:var(--accent);">gnu.org/licenses/agpl-3.0 ↗</a>
+        </p>
+      </div>
+      <div class="tos-block">
+        <h4>Commercial license — for proprietary products</h4>
+        <ul>
+          <li>Embed VRAL in a closed-source product without copyleft obligations</li>
+          <li>Ship VRAL as part of a managed service or OEM integration</li>
+          <li>Access to priority support and SLA</li>
+        </ul>
+        <h4 style="margin-top:1.1rem;">You always own your outputs</h4>
+        <p>
+          The <code>.so</code> and <code>model.json</code> files generated from
+          your own spec and data belong to you under either license — no royalties.
+        </p>
+        <p style="margin-top:.7rem;">
+          <a href="mailto:juanjo.xtr@gmail.com" style="color:var(--accent); font-weight:600;">Contact for commercial licensing ↗</a>
+        </p>
+      </div>
+    </div>
+
+    <p class="section-body" style="margin-top:1.5rem; font-size:.82rem;">
+      This service is provided as-is for educational and evaluation purposes.
+      No uptime guarantee on the free tier.
+    </p>
+  </div>
+</section>
+
+<!-- RESOURCES -->
+<section id="resources" class="resources-section">
+  <div class="container">
+    <div class="section-label">Resources</div>
+    <h2 class="section-title">Go deeper</h2>
+    <p class="section-body">
+      VRAL is open source and actively developed. The full compiler, calibrator, and
+      domain examples are available to study, fork, and experiment with.
+    </p>
+
+    <div class="resources-grid">
+      <a class="resource-card" href="https://github.com/juancacereslesme-vral/Vral-Vigil" target="_blank">
+        <div class="rc-icon">💻</div>
+        <h4>Source code</h4>
+        <p>Full compiler, calibrator, orchestrator, and examples. AGPL-3.0 + commercial license.</p>
+      </a>
+      <a class="resource-card" href="/docs" target="_blank">
+        <div class="rc-icon">📖</div>
+        <h4>API reference</h4>
+        <p>Interactive FastAPI documentation for the compile and calibrate endpoints.</p>
+      </a>
+      <div class="resource-card disabled">
+        <div class="rc-icon">📄</div>
+        <h4>Technical report</h4>
+        <p>Formal specification, axiom system, and benchmarks. Coming soon.</p>
+      </div>
+      <div class="resource-card disabled">
+        <div class="rc-icon">🎓</div>
+        <h4>Lab exercises</h4>
+        <p>Guided exercises for embedded systems and runtime verification courses. Coming soon.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>
+    VRAL v0.2 alpha ·
+    <a href="https://github.com/juancacereslesme-vral/Vral-Vigil" target="_blank">GitHub</a> ·
+    <a href="#terms">AGPL-3.0 + commercial</a> ·
+    Free for students and researchers ·
+    <a href="/static/vral_code_export.json" download="vral_code_export.json">⬇ Code export JSON</a>
+  </p>
+</footer>
+
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.47.0/min/vs/loader.js"></script>
+<script>
+// Fuente única del texto del editor — Monaco si está disponible, textarea como fallback
+function getVralText() {
+  return window._editor ? window._editor.getValue() : (document.getElementById('vral-text').value || '');
+}
+
+async function doCompile() {
+  const btn = document.getElementById('compile-btn');
+  const out = document.getElementById('compile-result');
+  const fileInput = document.getElementById('vral-file');
+  const text = getVralText().trim();
+  const target = document.getElementById('vral-target').value;
+
+  let blob;
+  if (fileInput.files[0]) {
+    blob = fileInput.files[0];
+  } else if (text) {
+    blob = new Blob([text], { type: 'text/plain' });
+  } else {
+    show(out, 'err', 'Upload a .vral file or paste code in the textarea.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Compiling...';
+  out.style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('file', blob, 'domain.vral');
+  fd.append('target', target);
+
+  try {
+    const resp = await fetch('/v1/compile', { method: 'POST', body: fd });
+    if (resp.ok) {
+      const zipBlob = await resp.blob();
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'vral_output.zip'; a.click();
+      show(out, 'ok', '✓ Compiled. Download started (vral_output.zip)');
+    } else {
+      const txt = await resp.text();
+      let msg = txt;
+      try { msg = JSON.parse(txt).detail || txt; } catch {}
+      show(out, 'err', '✗ Error ' + resp.status + ':\n' + msg);
+    }
+  } catch(e) {
+    show(out, 'err', '✗ Network error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Compile';
+  }
+}
+
+async function doCalibrate() {
+  const btn = document.getElementById('cal-btn');
+  const out = document.getElementById('cal-result');
+  const fileInput = document.getElementById('cal-file');
+  const domain = document.getElementById('cal-domain').value || 'MyDomain';
+  const decay  = parseFloat(document.getElementById('cal-decay').value) || 0.99;
+  const robust = document.getElementById('cal-robust').checked;
+
+  if (!fileInput.files[0]) {
+    show(out, 'err', 'Please select a CSV file.');
+    return;
+  }
+
+  // Leer CSV en paralelo — lo necesitamos para el gráfico client-side
+  let csvText = null;
+  try { csvText = await fileInput.files[0].text(); } catch(_) {}
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Calibrating...';
+  out.style.display = 'none';
+  document.getElementById('chart-wrap').style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('file', fileInput.files[0]);
+  fd.append('domain', domain);
+  fd.append('decay', decay);
+  fd.append('robust', robust);
+
+  try {
+    const resp = await fetch('/v1/calibrate', { method: 'POST', body: fd });
+    const data = await resp.json();
+    if (resp.ok) {
+      const diag = data.diagnostics;
+      const estimatorLine = diag.estimator === 'MCD'
+        ? 'estimator=MCD (robust)'
+        : 'estimator=OAS  rho=' + diag.oas_rho;
+      const summary = [
+        '✓ Calibrated: ' + data.domain,
+        'features:  ' + data.feature_names.join(', '),
+        'k=' + data.model.k.toFixed(4) + '  h=' + data.model.h.toFixed(4) + '  decay=' + data.model.decay,
+        estimatorLine,
+        diag.fpr_test
+          ? 'FPR=' + (diag.fpr_test.fpr * 100).toFixed(2) + '%  (' +
+            diag.fpr_test.false_alarms + '/' + diag.fpr_test.n_ticks + ')'
+          : 'FPR: not enough test data',
+        '',
+        'C snippet:',
+        data.c_snippet,
+      ].join('\n');
+      show(out, 'ok', summary);
+
+      // Descargar model.json
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = 'model.json'; a.click();
+      URL.revokeObjectURL(url);
+
+      // Gráfico: Mahalanobis + CUSUM sobre los datos de calibración
+      if (csvText && typeof Chart !== 'undefined') {
+        try { renderAnomalyChart(csvText, data.model); } catch(e) { console.warn('chart:', e); }
+      }
+    } else {
+      show(out, 'err', '✗ Error ' + resp.status + ':\n' + (data.detail || JSON.stringify(data)));
+    }
+  } catch(e) {
+    show(out, 'err', '✗ Network error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Calibrate';
+  }
+}
+
+const _BAREMETAL_TARGETS = new Set([
+  'thumbv7em-none-eabihf','thumbv7em-none-eabi',
+  'thumbv7m-none-eabi','thumbv6m-none-eabi',
+  'riscv32-unknown-none-elf',
+]);
+
+function updateTargetNote(target) {
+  const note = document.getElementById('target-note');
+  if (_BAREMETAL_TARGETS.has(target)) {
+    note.style.display = 'block';
+    note.innerHTML = '<strong>Bare-metal target</strong> — el ZIP contendrá <code>domain.o</code> + <code>domain.h</code>. '
+      + 'Linkea el <code>.o</code> estáticamente a tu firmware con tu toolchain '
+      + '(<code>arm-none-eabi-gcc</code>, <code>riscv32-unknown-elf-gcc</code>, etc.). '
+      + 'No se genera <code>.so</code> porque no hay dynamic linker en bare-metal.';
+  } else {
+    note.style.display = 'none';
+  }
+}
+
+function _highlightIR(ir) {
+  const esc = ir.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return esc
+    .replace(/^(define|declare|ret|br|call|load|store|alloca|getelementptr|fadd|fmul|fsub|fdiv|fcmp|select|phi|sitofp|fptosi|zext|trunc|bitcast|unreachable|entry:|[a-z_]+:)(\b| )/gm,
+             '<span class="ir-kw">$1</span>$2')
+    .replace(/\b(float|double|i1|i8|i16|i32|i64|void|ptr|label|metadata)\b/g,
+             '<span class="ir-type">$1</span>')
+    .replace(/(;[^\n]*)/g, '<span class="ir-cmt">$1</span>')
+    .replace(/(@[A-Za-z_][A-Za-z0-9_.]*)/g, '<span class="ir-str">$1</span>');
+}
+
+async function doPreviewIR() {
+  const btn    = document.getElementById('ir-btn');
+  const panel  = document.getElementById('ir-panel');
+  const pre    = document.getElementById('ir-content');
+  const text   = getVralText().trim();
+  const target = document.getElementById('vral-target').value;
+
+  if (!text) {
+    alert('Escribí o cargá un .vral primero.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Generating…';
+
+  const fd = new FormData();
+  fd.append('file', new Blob([text], { type: 'text/plain' }), 'domain.vral');
+  fd.append('target', target);
+
+  try {
+    const resp = await fetch('/v1/ir', { method: 'POST', body: fd });
+    if (resp.ok) {
+      const ir = await resp.text();
+      pre.innerHTML = _highlightIR(ir);
+      panel.style.display = 'block';
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+      const data = await resp.json().catch(() => ({}));
+      alert('Error ' + resp.status + ':\n' + (data.detail || resp.statusText));
+    }
+  } catch(e) {
+    alert('Network error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '👁 Preview IR';
+  }
+}
+
+async function doDownloadC() {
+  const btn  = document.getElementById('c-btn');
+  const text = getVralText().trim();
+
+  if (!text) {
+    alert('Escribí o cargá un .vral primero.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Generando…';
+
+  const fd = new FormData();
+  fd.append('file', new Blob([text], { type: 'text/plain' }), 'domain.vral');
+
+  try {
+    const resp = await fetch('/v1/c', { method: 'POST', body: fd });
+    if (resp.ok) {
+      const blob = await resp.blob();
+      const cd   = resp.headers.get('content-disposition') || '';
+      const m    = cd.match(/filename="([^"]+)"/);
+      const name = m ? m[1] : 'domain_impl.c';
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = name; a.click();
+      URL.revokeObjectURL(url);
+    } else {
+      const data = await resp.json().catch(() => ({}));
+      alert('Error ' + resp.status + ':\n' + (data.detail || resp.statusText));
+    }
+  } catch(e) {
+    alert('Network error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ C source';
+  }
+}
+
+async function doDownloadTest() {
+  const btn  = document.getElementById('test-btn');
+  const text = getVralText().trim();
+
+  if (!text) {
+    alert('Escribí o cargá un .vral primero.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Generando…';
+
+  const fd = new FormData();
+  fd.append('file', new Blob([text], { type: 'text/plain' }), 'domain.vral');
+
+  try {
+    const resp = await fetch('/v1/test', { method: 'POST', body: fd });
+    if (resp.ok) {
+      const blob = await resp.blob();
+      const cd   = resp.headers.get('content-disposition') || '';
+      const m    = cd.match(/filename="([^"]+)"/);
+      const name = m ? m[1] : 'domain_test.c';
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = name; a.click();
+      URL.revokeObjectURL(url);
+    } else {
+      const data = await resp.json().catch(() => ({}));
+      alert('Error ' + resp.status + ':\n' + (data.detail || resp.statusText));
+    }
+  } catch(e) {
+    alert('Network error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇ Test harness';
+  }
+}
+
+function showLang(lang) {
+  document.querySelectorAll('.lang-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.lang-snippet').forEach(s => s.classList.remove('active'));
+  document.getElementById('ffi-' + lang).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+function show(el, cls, msg) {
+  el.className = 'result ' + cls;
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+const EXAMPLES = {
+  motor: `domain MotorHealth
+    verdicts NORMAL ALERT
+    payload Float32[3]
+    model Baseline
+        mean    Float32[3]
+        inv_cov Float32[3,3]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        guard rms(c.payload) > 0.0  // skip dead / silent sensors
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ALERT
+        else              -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end`,
+
+  aircraft: `domain AircraftVibration
+    verdicts NOMINAL ANOMALY
+    payload Float32[3]
+    model FlightEnvelope
+        mean    Float32[3]
+        inv_cov Float32[3,3]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ANOMALY
+        else              -> NOMINAL
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end`,
+
+  rocket: `domain RocketEngine
+    verdicts STABLE CUTOFF
+    payload Float32[3]
+    model NominalBurn
+        mean    Float32[3]
+        inv_cov Float32[3,3]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> CUTOFF
+        else              -> STABLE
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end`,
+
+  f1: `domain F1Powertrain
+    verdicts GREEN YELLOW
+    payload Float32[4]
+    model RaceEnvelope
+        mean    Float32[4]
+        inv_cov Float32[4,4]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> YELLOW
+        else              -> GREEN
+    end
+    coherence prev next
+        next[1] > 0.0
+    end
+end`,
+
+  wind: `domain WindTurbine
+    verdicts HEALTHY INSPECT
+    payload Float32[3]
+    model WindBand
+        mean    Float32[3]
+        inv_cov Float32[3,3]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> INSPECT
+        else              -> HEALTHY
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end`,
+
+  pump: `domain PumpCavitation
+    verdicts HEALTHY CAVITATING
+    payload Float32[4]
+    model PumpBaseline
+        mean    Float32[4]
+        inv_cov Float32[4,4]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        guard rms(c.payload) > 0.001
+        kurt  = kurtosis(c.payload)
+        score = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> CAVITATING
+        else              -> HEALTHY
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end`,
+
+  server: `domain ServerHealth
+    verdicts OK ALERT
+    payload Float32[3]
+    model WorkloadBaseline
+        mean    Float32[3]
+        inv_cov Float32[3,3]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ALERT
+        else              -> OK
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end`,
+};
+
+function loadExample(key) {
+  if (!key) return;
+  const text = EXAMPLES[key];
+  if (window._editor) window._editor.setValue(text);
+  else document.getElementById('vral-text').value = text;
+  document.getElementById('vral-file').value = '';
+  document.getElementById('example-pick').value = '';
+  document.getElementById('compile-btn').focus();
+}
+
+document.getElementById('vral-file').addEventListener('change', function() {
+  if (this.files[0]) {
+    const r = new FileReader();
+    r.onload = e => {
+      const text = e.target.result;
+      if (window._editor) window._editor.setValue(text);
+      else document.getElementById('vral-text').value = text;
+    };
+    r.readAsText(this.files[0]);
+  }
+});
+
+// Carga el motor example en el textarea (fallback) al arrancar
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('vral-text').value = EXAMPLES.motor;
+  _initMonaco();
+});
+
+function toggleIRShowcase(btn) {
+  const body = document.getElementById('ir-showcase-body');
+  if (body.style.display === 'none') {
+    body.style.display = 'block';
+    btn.textContent = '▾ Hide';
+  } else {
+    body.style.display = 'none';
+    btn.textContent = '▸ Show';
+  }
+}
+
+// ── MOBILE NAV ───────────────────────────────────────────────────────────────
+function toggleMobileMenu() {
+  document.getElementById('mobile-menu').classList.toggle('open');
+}
+function closeMobileMenu() {
+  document.getElementById('mobile-menu').classList.remove('open');
+}
+
+// ── MONACO EDITOR ────────────────────────────────────────────────────────────
+function _initMonaco() {
+  if (typeof require === 'undefined') return;  // CDN no disponible
+  require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.47.0/min/vs' } });
+  require(['vs/editor/editor.main'], function() {
+    monaco.languages.register({ id: 'vral' });
+    monaco.languages.setMonarchTokensProvider('vral', {
+      tokenizer: {
+        root: [
+          [/\/\/.*$/, 'comment'],
+          [/\b(domain|end|verdicts|payload|model|transition|coherence|state|guard|else)\b/, 'keyword'],
+          [/\b(Float32|Float64|Int32|Bool)\b/, 'type'],
+          [/\b(rms|kurtosis|mahalanobis|norm|max|min|abs|sqrt)\b/, 'predefined'],
+          [/\b\d+\.\d+f?\b/, 'number.float'],
+          [/\b\d+\b/, 'number'],
+          [/->|:=|[><=!]+/, 'operator'],
+          [/[A-Za-z_][A-Za-z0-9_.]*/, 'identifier'],
+          [/\s+/, ''],
+        ]
+      }
+    });
+    monaco.editor.defineTheme('vral-dark', {
+      base: 'vs-dark', inherit: true,
+      rules: [
+        { token: 'keyword',      foreground: 'ff7b72', fontStyle: 'bold' },
+        { token: 'type',         foreground: '79c0ff' },
+        { token: 'predefined',   foreground: 'ffa657' },
+        { token: 'number.float', foreground: '79c0ff' },
+        { token: 'number',       foreground: '79c0ff' },
+        { token: 'comment',      foreground: '8b949e', fontStyle: 'italic' },
+        { token: 'operator',     foreground: 'd2a8ff' },
+      ],
+      colors: {
+        'editor.background': '#0d1117',
+        'editor.foreground': '#e6edf3',
+        'editor.lineHighlightBackground': '#161b2280',
+        'editorLineNumber.foreground': '#30363d',
+        'editorLineNumber.activeForeground': '#8b949e',
+        'editor.selectionBackground': '#1f6feb40',
+        'editorCursor.foreground': '#58a6ff',
+        'editorWidget.background': '#161b22',
+        'editor.inactiveSelectionBackground': '#1f6feb20',
+      }
+    });
+    const initial = document.getElementById('vral-text').value || EXAMPLES.motor;
+    window._editor = monaco.editor.create(document.getElementById('monaco-wrap'), {
+      value: initial,
+      language: 'vral',
+      theme: 'vral-dark',
+      minimap: { enabled: false },
+      fontSize: 12,
+      lineNumbers: 'on',
+      wordWrap: 'off',
+      scrollBeyondLastLine: false,
+      automaticLayout: true,
+      padding: { top: 8, bottom: 8 },
+      renderLineHighlight: 'line',
+      overviewRulerLanes: 0,
+    });
+    // Monaco cargó correctamente: mostrarlo y ocultar el textarea
+    document.getElementById('monaco-wrap').style.display = 'block';
+    document.getElementById('vral-text').style.display = 'none';
+  });
+}
+
+// ── MAHALANOBIS CLIENT-SIDE ───────────────────────────────────────────────────
+function mahalanobisJS(x, mean, invCov2D) {
+  const n = mean.length;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const di = x[i] - mean[i];
+    for (let j = 0; j < n; j++)
+      sum += di * invCov2D[i][j] * (x[j] - mean[j]);
+  }
+  return Math.sqrt(Math.max(0, sum));
+}
+
+function renderAnomalyChart(csvText, model) {
+  const rows = csvText.trim().split('\n');
+  const firstCols = rows[0].split(',').map(s => parseFloat(s.trim()));
+  const hasHeader = firstCols.some(isNaN);
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+
+  const n = model.mean.length;
+  const mean = model.mean;
+  const invCov2D = model.inv_cov;  // array de arrays desde la API
+  const { k, h, decay } = model;
+
+  const scores = [], cusum = [];
+  let s = 0;
+
+  for (const row of dataRows) {
+    const vals = row.split(',').map(v => parseFloat(v.trim()));
+    if (vals.length < n || vals.some(isNaN)) continue;
+    const dist = mahalanobisJS(vals.slice(0, n), mean, invCov2D);
+    scores.push(+dist.toFixed(4));
+    s = Math.max(0, decay * s + dist - k);
+    cusum.push(+s.toFixed(4));
+    if (scores.length >= 600) break;
+  }
+
+  const wrap = document.getElementById('chart-wrap');
+  wrap.style.display = 'block';
+  if (window._anomalyChart) window._anomalyChart.destroy();
+
+  window._anomalyChart = new Chart(document.getElementById('anomaly-chart'), {
+    type: 'line',
+    data: {
+      labels: scores.map((_, i) => i + 1),
+      datasets: [
+        {
+          label: 'Mahalanobis score',
+          data: scores,
+          borderColor: '#58a6ff', borderWidth: 1.5,
+          pointRadius: 0, tension: 0.15, fill: false,
+        },
+        {
+          label: 'CUSUM',
+          data: cusum,
+          borderColor: '#3fb950', borderWidth: 1.5,
+          pointRadius: 0, tension: 0.15, fill: false,
+        },
+        {
+          label: 'Alarm threshold h',
+          data: cusum.map(() => h),
+          borderColor: '#f85149', borderWidth: 1.5,
+          borderDash: [6, 4], pointRadius: 0, fill: false,
+        },
+      ]
+    },
+    options: {
+      animation: false, responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: {
+          ticks: { color: '#8b949e', maxTicksLimit: 8, font: { size: 10 } },
+          grid: { color: '#30363d30' },
+          title: { display: true, text: 'tick', color: '#8b949e', font: { size: 10 } }
+        },
+        y: {
+          ticks: { color: '#8b949e', font: { size: 10 } },
+          grid: { color: '#30363d' },
+        }
+      },
+      plugins: {
+        legend: { labels: { color: '#e6edf3', font: { size: 11 }, boxWidth: 10 } },
+        tooltip: {
+          backgroundColor: '#161b22', borderColor: '#30363d', borderWidth: 1,
+          titleColor: '#e6edf3', bodyColor: '#8b949e',
+        }
+      }
+    }
+  });
+}
+
+// ── SAMPLE CSV ───────────────────────────────────────────────────────────────
+function downloadSampleCsv() {
+  const n = 300, names = ['feature_1','feature_2','feature_3'];
+  const means = [1.2, 0.5, 2.1], sigmas = [0.08, 0.04, 0.12];
+  function randn() {
+    let u, v;
+    do { u = Math.random(); v = Math.random(); } while (u === 0);
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  const rows = [names.join(',')];
+  for (let i = 0; i < n; i++)
+    rows.push(means.map((m, j) => (m + randn() * sigmas[j]).toFixed(4)).join(','));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+  a.download = 'sample_normal_data.csv';
+  a.click();
+}
+</script>
+</body>
+</html>

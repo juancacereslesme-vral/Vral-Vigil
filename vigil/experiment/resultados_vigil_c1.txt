@@ -1,0 +1,29 @@
+VIGIL C1 — resultados experimento (preregistrado)
+============================================================
+
+--- Seed 42 ---
+  k=0.8278  h=82.9032  mean=['0.503', '10.017', '65.067']
+  C1a (lento): TPR=1.0  FPR=0.22%  latencia=74  fp=16/7200
+  C1b (medio): TPR=1.0  FPR=0.22%  latencia=30  fp=16/7200
+  C1c (rápido): TPR=1.0  FPR=0.22%  latencia=13  fp=16/7200
+
+--- Seed 7 ---
+  k=0.8874  h=88.2537  mean=['0.505', '10.050', '65.331']
+  C1a (lento): TPR=1.0  FPR=0.11%  latencia=77  fp=8/7200
+  C1b (medio): TPR=1.0  FPR=0.11%  latencia=31  fp=8/7200
+  C1c (rápido): TPR=1.0  FPR=0.11%  latencia=13  fp=8/7200
+
+--- Seed 99 ---
+  k=0.8020  h=78.2347  mean=['0.499', '10.016', '64.926']
+  C1a (lento): TPR=1.0  FPR=0.31%  latencia=68  fp=22/7200
+  C1b (medio): TPR=1.0  FPR=0.31%  latencia=29  fp=22/7200
+  C1c (rápido): TPR=1.0  FPR=0.31%  latencia=12  fp=22/7200
+
+============================================================
+GATE (criterios pre-registrados):
+  TPR C1b ≥2/3 seeds = 1.00  PASA
+  TPR C1c ≥2/3 seeds = 1.00  PASA
+  FPR <1% ≥2/3 runs  = PASA
+  Latencia C1b <100t = PASA
+
+  VEREDICTO FINAL: ÉXITO

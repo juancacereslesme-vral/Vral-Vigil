@@ -1,0 +1,37 @@
+// motor_health_cwru.vral — VIGIL dominio 2D para benchmark CWRU
+//
+// Dataset: Case Western Reserve University Bearing Data Center
+//   1797 RPM, 12 kHz, ventana RMS de 1024 muestras (~85 ms/tick)
+//
+// Features Float32[2]:
+//   [0] RMS drive-end (g)   — acelerómetro principal
+//   [1] RMS fan-end (g)     — acelerómetro secundario
+//
+// Estado threaded: la CUSUM leaky se acumula DENTRO del .so (no en el
+// orquestador). El caller aloca 1 Float32, lo pasa por puntero; el .so
+// lo lee, actualiza y escribe de vuelta en cada tick. Sin malloc, sin
+// estado oculto, sin syscalls.
+
+domain MotorHealthCWRU
+    verdicts NORMAL ALERTA
+    payload Float32[2]
+    model Baseline
+        mean    Float32[2]
+        inv_cov Float32[2,2]
+        k       Float32        // referencia CUSUM (~ media_score / 2)
+        h       Float32        // umbral de alarma (percentil 99.9, bootstrap CI)
+        decay   Float32        // factor de olvido (0.99)
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ALERTA
+        else -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0   // RMS_DE siempre positivo: detecta sensor desconectado
+    end
+end

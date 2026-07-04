@@ -1,0 +1,103 @@
+
+======================================================================
+  1797rpm_W1024_OAS  |  W=1024 (85ms)  |  cov=OAS(ρ=0.107)
+  k=0.7113  h=33.4715 [95%CI 30.1858,33.5084]
+  FPR=1.67% 95%CI[0.00,5.00]  (1/60 ticks)
+  PASA  (FPR < 5%)
+  --- Fallos ---
+  IR_7        : tick=   0  score_mean=82.3  gate=PASA
+  IR_21       : tick=   0  score_mean=161.8  gate=PASA
+  OR_7        : tick=   0  score_mean=214.0  gate=PASA
+  Ball_7      : tick=   1  score_mean=23.7  gate=n/a
+
+======================================================================
+  1797rpm_W1024_np.cov  |  W=1024 (85ms)  |  cov=np.cov
+  k=0.7206  h=33.9072 [95%CI 30.6399,33.9444]
+  FPR=1.67% 95%CI[0.00,5.00]  (1/60 ticks)
+  PASA  (FPR < 5%)
+  --- Fallos ---
+  IR_7        : tick=   0  score_mean=82.4  gate=PASA
+  IR_21       : tick=   0  score_mean=164.8  gate=PASA
+  OR_7        : tick=   0  score_mean=218.2  gate=PASA
+  Ball_7      : tick=   1  score_mean=24.1  gate=n/a
+
+======================================================================
+  1797rpm_W512_OAS  |  W=512 (43ms)  |  cov=OAS(ρ=0.108)
+  k=0.6261  h=27.9230 [95%CI 27.0331,27.9606]
+  FPR=1.69% 95%CI[0.34,3.38]  (5/296 ticks)
+  PASA  (FPR < 5%)
+  --- Fallos ---
+  IR_7        : tick=   0  score_mean=50.2  gate=PASA
+  IR_21       : tick=   0  score_mean=98.3  gate=PASA
+  OR_7        : tick=   0  score_mean=130.1  gate=PASA
+  Ball_7      : tick=   2  score_mean=14.4  gate=n/a
+
+======================================================================
+  1797rpm_W2048_OAS  |  W=2048 (171ms)  |  cov=OAS(ρ=0.712)
+  k=0.7563  h=19.2252 [95%CI 17.0087,19.2579]
+  FPR=3.23% 95%CI[0.00,9.68]  (1/31 ticks)
+  PASA  (FPR < 5%)
+  --- Fallos ---
+  IR_7        : tick=   0  score_mean=130.4  gate=PASA
+  IR_21       : tick=   0  score_mean=231.9  gate=PASA
+  OR_7        : tick=   0  score_mean=303.2  gate=PASA
+  Ball_7      : tick=   0  score_mean=34.7  gate=n/a
+
+======================================================================
+  cross_1772rpm  |  W=1024 (85ms)  |  cov=OAS(ρ=0.106)
+  k=0.7103  h=33.9593 [95%CI 33.0316,33.9728]
+  FPR=7.19% 95%CI[4.45,10.27]  (21/292 ticks)
+  FALLA  (FPR < 5%)
+  --- Fallos ---
+  IR_7        : tick=   0  score_mean=198.1  gate=n/a
+  OR_7        : tick=   0  score_mean=182.5  gate=n/a
+  Ball_7      : tick=   1  score_mean=27.4  gate=n/a
+
+======================================================================
+  cross_1750rpm  |  W=1024 (85ms)  |  cov=OAS(ρ=0.106)
+  k=0.7103  h=33.9593 [95%CI 33.0316,33.9728]
+  FPR=n/d (sin datos normal para este RPM)
+
+  --- Fallos ---
+  IR_7        : sin datos
+  OR_7        : tick=   0  score_mean=358.7  gate=n/a
+  Ball_7      : sin datos
+
+======================================================================
+  cross_1730rpm  |  W=1024 (85ms)  |  cov=OAS(ρ=0.106)
+  k=0.7103  h=33.9593 [95%CI 33.0316,33.9728]
+  FPR=5.44% 95%CI[3.06,8.16]  (16/294 ticks)
+  FALLA  (FPR < 5%)
+  --- Fallos ---
+  IR_7        : sin datos
+  OR_7        : sin datos
+  Ball_7      : tick=   0  score_mean=214.9  gate=n/a
+
+======================================================================
+  1797rpm_severidades  |  W=1024 (85ms)  |  cov=OAS(ρ=0.107)
+  k=0.7113  h=33.4715 [95%CI 30.1858,33.5084]
+  FPR=1.67% 95%CI[0.00,5.00]  (1/60 ticks)
+  PASA  (FPR < 5%)
+  --- Fallos ---
+  IR_7        : tick=   0  score_mean=82.3  gate=PASA
+  IR_14       : tick=   0  score_mean=82.2  gate=PASA
+  IR_21       : tick=   0  score_mean=161.8  gate=PASA
+  OR_7        : tick=   0  score_mean=214.0  gate=PASA
+  OR_14       : tick=   0  score_mean=185.9  gate=PASA
+  OR_21       : tick=   0  score_mean=178.5  gate=PASA
+  Ball_7      : tick=   1  score_mean=23.7  gate=n/a
+  Ball_14     : sin datos
+  Ball_21     : sin datos
+
+======================================================================
+TABLA RESUMEN
+======================================================================
+Experimento                        W      Cov    FPR%   IR7  IR21   OR7  Ball7
+1797rpm_W1024_OAS               1024      OAS    1.67    0    0    0    1
+1797rpm_W1024_np.cov            1024   np.cov    1.67    0    0    0    1
+1797rpm_W512_OAS                 512      OAS    1.69    0    0    0    2
+1797rpm_W2048_OAS               2048      OAS    3.23    0    0    0    0
+cross_1772rpm                   1024      OAS    7.19    0  n/d    0    1
+cross_1750rpm                   1024      OAS     n/d  n/d  n/d    0  n/d
+cross_1730rpm                   1024      OAS    5.44  n/d  n/d  n/d    0
+1797rpm_severidades             1024      OAS    1.67    0    0    0    1

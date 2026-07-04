@@ -99,13 +99,15 @@ end
 
 The compiler's verifier pass enforces four axioms that cannot be overridden by the domain author:
 
-**A1 — Flat memory.** The compiled kernel performs no dynamic allocation. All state is caller-owned and fixed-size (declared as `Float32`, not a pointer to an unknown length). Array staging for intermediate computations uses fixed-size `alloca` on the stack. No `malloc`, `calloc`, `realloc`, or `free` appears in the generated LLVM IR.
+**A1 — No dynamic allocation.** No heap allocation in the hot path. All state is caller-owned and fixed-size. No `malloc`/`calloc`/`realloc`/`free` in the generated code. Array staging for intermediate computations uses fixed-size `alloca` on the stack.
 
-**A_Sys — No system calls.** The kernel calls only certified LLVM pure intrinsics: `llvm.sqrt.f32`, `llvm.maxnum.f32`, `llvm.minnum.f32`, `llvm.fabs.f32`. Any other function call (libc, OS, user-defined) is rejected by the verifier. This makes the kernel safe to load in bare-metal and sandboxed environments, and eliminates the attack surface of OS interaction.
+**A2 — No system calls.** Only certified LLVM pure intrinsics (`llvm.sqrt.f32`, `llvm.maxnum.f32`, `llvm.minnum.f32`, `llvm.fabs.f32`). Any other call is rejected by the verifier. This makes the kernel safe to load in bare-metal and sandboxed environments, and eliminates the attack surface of OS interaction.
 
-**A3 — Frozen reference.** Detection is always computed against an immutable model `M_F` passed by the caller. The model cannot be updated by the kernel — it has no write access to model memory. This prevents poisoning attacks where an adversary feeds data designed to shift the detector's baseline.
+**A3 — Branchless / O(1) execution (hard-float targets only).** On hard-float targets (x86-64, ARM64, Cortex-M4F/M7F), conditionals compile to `fcmp + select` — no data-dependent `br` in the hot path. On softfloat targets (Cortex-M0+, bare RISC-V without F-extension), float arithmetic routes through compiler-rt with data-dependent timing — O(1) instruction count, but not constant-time. Verified per-target by `vralc/tools/verify_axioms.py`.
 
-**A4 — Branchless execution.** All conditionals in VRAL compile to `fcmp + select` pairs in LLVM IR. No data-dependent branch (`br`) instruction appears in the generated code. This produces constant execution time regardless of input values — essential for real-time systems with hard timing constraints, and a prerequisite for side-channel resistance.
+**A4 — Caller-owned state.** Detection state (e.g. the CUSUM accumulator) is passed by the caller as a pointer; the kernel does not allocate or retain state internally.
+
+**Design note — frozen reference model.** Beyond the four verified axioms, detection is always computed against an immutable model `M_F` passed by the caller: the kernel has no write access to model memory, so it cannot self-adapt its own baseline. This is a design property (enforced by the type system, not independently verified against the disassembly) that complements A4 and prevents poisoning attacks where an adversary feeds data designed to shift the detector's baseline.
 
 ### 3.3 Type system
 
@@ -126,7 +128,7 @@ Function calls in VRAL expressions are restricted to a whitelist of certified in
 | `nonfinite(x)` | True if NaN or ±Inf |
 | `anynonfinite(v)` | True if any element is non-finite |
 
-Any identifier that is not in this list is rejected by the verifier (A_Sys). This eliminates the possibility of calling arbitrary code through the expression language.
+Any identifier that is not in this list is rejected by the verifier (A2). This eliminates the possibility of calling arbitrary code through the expression language.
 
 ---
 
@@ -136,7 +138,7 @@ Any identifier that is not in this list is rejected by the verifier (A_Sys). Thi
 
 ```
 .vral ──[lexer]──► tokens ──[parser]──► AST
-      ──[verifier]──► (axioms A1, A_Sys, types, verdict completeness)
+      ──[verifier]──► (axioms A1, A2, types, verdict completeness)
       ──[codegen]──► LLVM IR text
       ──[clang]──► .o ──[clang -shared]──► .so
       ──[header_gen]──► .h (C declarations)
@@ -150,7 +152,7 @@ The code generator traverses the AST and emits LLVM IR text directly. Key design
 
 - **State threading.** The state buffer is a `float*` argument passed by the caller. The generated function loads all state fields at entry, computes updates, and stores them at exit — a pattern that makes state access explicit in the IR and eliminates aliasing ambiguity.
 - **Array staging.** Intermediate array computations (e.g., the difference vector in Mahalanobis) use fixed-size `alloca` on the function's stack frame. The LLVM optimizer (via `-O2`) typically promotes these to register values.
-- **Branchless verdicts.** The verdict rules `cond -> V` compile to a sequence of `fcmp` + `select` pairs over an `i8` verdict accumulator, ensuring A4 regardless of how many verdicts the domain declares.
+- **Branchless verdicts.** The verdict rules `cond -> V` compile to a sequence of `fcmp` + `select` pairs over an `i8` verdict accumulator, ensuring A3 (on hard-float targets) regardless of how many verdicts the domain declares.
 
 ### 4.3 Cross-compilation
 

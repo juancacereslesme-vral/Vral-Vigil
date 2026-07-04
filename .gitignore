@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.so
+*.o
+*.ll
+.pytest_cache/
+vigil/data/

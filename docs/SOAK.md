@@ -107,6 +107,36 @@ outlier consistente con una interrupción del sistema operativo, no con
 degradación sostenida — no hay tendencia creciente a lo largo de la
 corrida.
 
+## Resultado bajo valgrind --memcheck (2026-07-05, WSL2/x86-64)
+
+`ADV_EVERY=10^6` fijo en el código: con `N=10^6` exactos el primer lote
+adversarial cae justo fuera de rango (`t` corre `0..N-1`), así que se
+corrió con `N=6.000.001` para ejercitar las 6 variantes al menos una vez
+cada una dentro de un tiempo razonable (valgrind añade ~27x de overhead:
+~750-900 ns/tick vs. ~28-30 ns/tick nativo).
+
+```
+valgrind --error-exitcode=1 --leak-check=full /tmp/soak 6000001 /tmp/motor_health_cwru_3d.so
+...
+Lotes adversariales                : 6
+Violaciones de canario              : 0
+Estado no-finito tras adversarial   : 0
+Estado quedó poisoned sin recuperar : no
+...
+==1346== HEAP SUMMARY:
+==1346==     in use at exit: 0 bytes in 0 blocks
+==1346==   total heap usage: 10 allocs, 10 frees, 17,487 bytes allocated
+==1346== All heap blocks were freed -- no leaks are possible
+==1346== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+```
+
+**0 errores de memcheck, 0 leaks, exit code 0.** Confirma en runtime, con
+instrumentación de memoria, lo mismo que las corridas nativas: sin
+lecturas/escrituras fuera de rango, sin uso de memoria no inicializada,
+sin fugas — consistente con el axioma A1 (sin heap en el hot path; los
+10 allocs/frees son del harness — `malloc` del buffer de jitter y libc —
+no del `.so` compilado).
+
 ## Cómo reproducir
 
 ```bash
@@ -117,10 +147,6 @@ python3 vralc/src/compiler.py examples/motor_health.vral --emit-lib -o /tmp/moto
 clang -O2 vralc/tests/soak_test.c -o /tmp/soak -ldl -lm
 /tmp/soak 100000000 /tmp/motor_health_cwru_3d.so
 
-# Variante memcheck (N chico — 10^8 ticks bajo valgrind es demasiado lento)
-valgrind --error-exitcode=1 /tmp/soak 1000000 /tmp/motor_health_cwru_3d.so
+# Variante memcheck — usar N >= 6.000.001 para cubrir las 6 variantes adversariales
+valgrind --error-exitcode=1 --leak-check=full /tmp/soak 6000001 /tmp/motor_health_cwru_3d.so
 ```
-
-**Pendiente:** correr la variante `valgrind` — no se pudo instalar en este
-entorno (requiere contraseña de `sudo` interactiva). Correr manualmente y
-agregar el resultado a este documento antes de cerrar el ítem.

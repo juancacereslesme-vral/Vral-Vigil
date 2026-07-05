@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "VRAL: a DSL compiler for auditable anomaly monitors on embedded targets"
+authors:
+  - family-names: "Cáceres Lesme"
+    given-names: "Juan"
+    # TODO: verificar nombre completo y agregar orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX" al crearlo
+version: 0.1.0
+date-released: "2026-07-04"
+license: AGPL-3.0-only
+repository-code: "https://github.com/juancacereslesme-vral/Vral-Vigil"
+url: "https://vral-lang.onrender.com"
+keywords:
+  - anomaly detection
+  - embedded systems
+  - domain-specific language
+  - LLVM
+  - runtime verification
+  - condition monitoring
+abstract: >-
+  VRAL compiles 20-40 line specifications of statistical anomaly monitors
+  (Mahalanobis distance + CUSUM) into native code for embedded targets,
+  with axioms (no heap allocation, no syscalls, branchless hot path on
+  hard-float targets, caller-owned state) verified against the emitted
+  machine code per target. Calibration is automatic from CSV field data.

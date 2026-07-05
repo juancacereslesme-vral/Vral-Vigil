@@ -10,7 +10,7 @@ version: 0.1.0
 date-released: "2026-07-04"
 license: AGPL-3.0-only
 repository-code: "https://github.com/juancacereslesme-vral/Vral-Vigil"
-url: "https://vral-lang.onrender.com"
+url: "https://vral-vigil.onrender.com"
 keywords:
   - anomaly detection
   - embedded systems

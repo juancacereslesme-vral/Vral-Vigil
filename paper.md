@@ -7,7 +7,7 @@ tags:
   - embedded systems
   - LLVM
 authors:
-  - name: Juan José Cáceres
+  - name: Juan Caceres
     orcid: TODO-ORCID
     affiliation: 1
 affiliations:

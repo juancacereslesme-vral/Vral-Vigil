@@ -9,6 +9,7 @@ COPY api/requirements.txt ./api-requirements.txt
 COPY vigil/requirements.txt ./vigil-requirements.txt
 RUN pip install --no-cache-dir -r api-requirements.txt -r vigil-requirements.txt pytest
 
+COPY pytest.ini ./pytest.ini
 COPY vralc/ ./vralc/
 COPY api/   ./api/
 COPY vigil/ ./vigil/

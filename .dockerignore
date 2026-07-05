@@ -1,10 +1,4 @@
 .git
-argos
-vigil
-benchmarks
-motor_fvral
-xsni
-Cybersecurity
 *.jsonl
 *.md
 *.toml

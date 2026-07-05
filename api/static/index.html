@@ -508,7 +508,7 @@
   <div class="container">
     <div class="hero-split">
       <div class="hero-text">
-        <div class="hero-eyebrow">Open source · Free for students &amp; researchers</div>
+        <div class="hero-eyebrow">Open source (AGPL-3.0) · Commercial licenses available</div>
         <h2>
           Write the spec.<br>
           <span class="hl">Get native code.</span>
@@ -547,7 +547,7 @@
   <span class="kw">end</span>
 
   <span class="kw">transition</span> c
-    <span class="kw">guard</span> rms(c.payload) &gt; <span class="num">0.0</span>  <span class="cmt">// skip dead sensors</span>
+    <span class="kw">guard</span> rms(c.payload) &gt; <span class="num">0.0</span>  <span class="cmt">// gate out dead sensors</span>
     score = mahalanobis(c.payload,
                 model.mean, model.inv_cov)
     state.s := max(<span class="num">0.0</span>, model.decay
@@ -1228,7 +1228,6 @@ verdict := C.motorhealth_transition(
     VRAL v0.2 alpha ·
     <a href="https://github.com/juancacereslesme-vral/Vral-Vigil" target="_blank">GitHub</a> ·
     <a href="#terms">AGPL-3.0 + commercial</a> ·
-    Free for students and researchers ·
     <a href="/static/vral_code_export.json" download="vral_code_export.json">⬇ Code export JSON</a>
   </p>
 </footer>

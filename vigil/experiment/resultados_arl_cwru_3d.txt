@@ -1,0 +1,7 @@
+ARL0/ARL1 — VIGIL CWRU 3D (bootstrap sobre datos reales, seed=2026)
+================================================================
+ARL0: media=64.47  std=11.39  n=200  censuradas=0
+IR_7  (inner race 0.007"): media=1.00  std=0.00  n=200  censuradas=0
+IR_21 (inner race 0.021"): media=1.00  std=0.00  n=200  censuradas=0
+OR_7  (outer race 0.007"): media=1.00  std=0.00  n=200  censuradas=0
+Ball_7 (ball 0.007"): media=1.98  std=0.17  n=200  censuradas=0

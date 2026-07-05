@@ -251,7 +251,7 @@ At 12 kHz sampling and W=1024, one tick corresponds to 85 ms of sensor data. The
 
 ## 7. Compiler as a Service
 
-We operate a public VRAL compilation service at [https://vral-lang.onrender.com](https://vral-lang.onrender.com). The service exposes two endpoints:
+We operate a public VRAL compilation service at [https://vral-vigil.onrender.com](https://vral-vigil.onrender.com). The service exposes two endpoints:
 
 **`POST /v1/compile`** — accepts a `.vral` file and a target triple, returns a ZIP containing the compiled `.so`, the generated `.h`, and a build log. Supported targets: `x86_64-pc-linux-gnu`, `aarch64-linux-gnu`, `thumbv7em-none-eabihf`, `thumbv7em-none-eabi`.
 
@@ -261,13 +261,13 @@ The service architecture is a FastAPI application backed by the VRAL Python comp
 
 ```bash
 # Compile a domain spec to a native binary
-curl -X POST https://vral-lang.onrender.com/v1/compile \
+curl -X POST https://vral-vigil.onrender.com/v1/compile \
   -F "file=@server_temp.vral" \
   -F "target=x86_64-pc-linux-gnu" \
   -o output.zip
 
 # Calibrate model parameters from normal-class data
-curl -X POST https://vral-lang.onrender.com/v1/calibrate \
+curl -X POST https://vral-vigil.onrender.com/v1/calibrate \
   -F "file=@normal_operation.csv" \
   -F "domain=ServerTemp" \
   -F "decay=0.99" \

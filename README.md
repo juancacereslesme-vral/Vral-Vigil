@@ -134,7 +134,7 @@ See [`docs/AXIOMS.md`](docs/AXIOMS.md) and run
 VRAL is available as a hosted compilation service. Upload a `.vral` spec, receive a compiled `.so` + `.h` ready to embed — see [`docs/API.md`](docs/API.md) for the full endpoint reference.
 
 ```bash
-curl -X POST https://vral-lang.onrender.com/v1/compile \
+curl -X POST https://vral-vigil.onrender.com/v1/compile \
   -F "file=@examples/server_health.vral" \
   -F "target=x86_64-pc-linux-gnu" \
   -o output.zip

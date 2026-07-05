@@ -1,6 +1,6 @@
 # VRAL: A Compiled Domain-Specific Language for Verified Anomaly Detection Kernels
 
-**Juan José Cáceres** · June 2026
+**Juan Caceres** · June 2026
 
 ---
 

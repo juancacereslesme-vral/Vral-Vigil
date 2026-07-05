@@ -3,9 +3,9 @@ message: "If you use this software, please cite it as below."
 type: software
 title: "VRAL: a DSL compiler for auditable anomaly monitors on embedded targets"
 authors:
-  - family-names: "Cáceres Lesme"
+  - family-names: "Caceres"
     given-names: "Juan"
-    # TODO: verificar nombre completo y agregar orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX" al crearlo
+    # TODO: agregar orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX" al crearlo
 version: 0.1.0
 date-released: "2026-07-04"
 license: AGPL-3.0-only

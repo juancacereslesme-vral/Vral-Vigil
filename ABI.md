@@ -12,7 +12,9 @@ For a domain named `DomainName` with payload type `T[n]`, the compiler generates
 /**
  * Execute one monitoring tick.
  *
- * payload   T[n]        Current observation vector
+ * payload   T[n]        Current observation vector. Must be finite (no NaN/Inf) —
+ *                       the compiler does not sanitize non-finite input unless the
+ *                       domain declares an explicit `anynonfinite` guard (docs/SOAK.md).
  * mean      T[n]        Model centroid (from calibration)
  * inv_cov   T[n*n]      Inverse covariance matrix, row-major (if model has NxN matrix field)
  * <params>  T           Scalar model parameters, in declaration order

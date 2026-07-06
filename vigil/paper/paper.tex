@@ -356,7 +356,16 @@ prevents the compiler from inlining the transition function into the
 calling context.
 Bare-metal targets produce a linkable \texttt{.o}; static linking
 with LTO exposes the full arithmetic to the optimizer and recovers
-the hand-written baseline.
+the hand-written baseline. We verify this directly (\texttt{vigil/tests/%
+bench\_cwru\_lto.c}): compiling the same 2D domain to an object file and
+linking it with \texttt{-flto} against a hand-written reference in the
+same LTO unit, on a 2-core commodity laptop (AMD Athlon Silver 3050U,
+$10^6$ ticks/round, median of 7 rounds, payload varied per iteration via
+a 64-sample deterministic table to prevent loop-invariant hoisting), the
+dynamic \texttt{.so} path is 1.17--1.58$\times$ slower than the
+hand-written reference across independent runs, while the statically-linked
+LTO path is 0.65--1.00$\times$ — matching or, within measurement noise,
+marginally exceeding it. The claim held in every run measured.
 
 \paragraph{Cross-speed generalization (negative result).}
 Calibrating on 1797~RPM and evaluating on out-of-distribution speeds

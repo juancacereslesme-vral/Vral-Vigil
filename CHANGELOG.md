@@ -2,13 +2,49 @@
 
 ## Unreleased
 
+- **codegen: tres defectos de rendimiento del IR** (`vralc/src/codegen.py`).
+  - Reducciones sin semilla `+0.0`: `mahalanobis`, `dot`, `norm`,
+    `distancia`, `rms`, `kurtosis`, `nb_vote` y `nb_mean` arrancan del
+    primer término en vez de `fadd 0.0, x`; los `let` y los literales ya no
+    se copian con `fadd x, 0.0`/`fadd 0.0, c`. Como `0.0 + x` no es `x`
+    cuando `x = -0.0`, LLVM no podía borrarlas y quedaban 2
+    `vaddss`/`vaddps` contra un registro en cero por tick en el dominio
+    CWRU. Mismo orden de asociación; solo puede cambiar el signo de un
+    resultado exactamente cero (los veredictos no cambian).
+  - `--cpu <nombre>` / `--features <lista>` (opt-in, sin cambios por
+    defecto): emiten `"target-cpu"`/`"target-features"` en cada `define`.
+    Sin ellos, ThinLTO no inlinea `<dominio>_transition` en un caller C
+    compilado con `-march=native` ("conflicting target features"): la
+    función sin atributos hereda todas las features nominales del CPU que
+    el linker recibe por `-mcpu`, y si el caller tiene alguna menos (típico
+    en VMs) no es subconjunto. `--cpu native` copia exactamente lo que
+    clang pone en C con `-march=native`. Valores validados contra un
+    alfabeto cerrado (sin inyección de IR).
+  - `--fp-contract` (CLI) / `fp_contract` (form field de `/v1/compile` y
+    `/v1/ir`), default apagado: `contract` en `fadd`/`fsub`/`fmul` para
+    permitir FMA. Con `-march=cascadelake` (clang 22) el kernel CWRU emite
+    la misma secuencia de instrucciones aritméticas que el C escrito a mano
+    con `-fno-math-errno` (no hace falta `nsz` una vez quitadas las
+    semillas). Rompe la igualdad bit a bit entre targets con y sin FMA; ver
+    `docs/AXIOMS.md`.
+  - Medido (2026-11-28, Xeon Platinum 8280, clang 23.1.6, ns/tick, mediana
+    de 11 rondas de 2·10^7 ticks): C `-fno-math-errno` ~5.65, VRAL de main
+    ~7.1 (1.20-1.27x), IR de main parcheado a mano con `contract nsz` bajo
+    LTO ~5.95 (1.05x).
+- **Corrección: benchmark LTO sesgado.** La entrada anterior ("`.so`
+  dinámica 1.17-1.58x, LTO estático 0.65-1.00x, empata o gana por ruido")
+  queda retirada: `vigil/tests/handwritten_cwru.c` se compilaba sin
+  `-fno-math-errno`, así que su `sqrtf` conservaba la rama de errno y la
+  ruta a libm (y derramaba 4 registros xmm) mientras el IR de vralc usa
+  `@llvm.sqrt.f32` sin errno. Con la referencia corregida LTO **no**
+  recupera el baseline de C: VRAL es 1.20-1.27x más lento, y el modo de
+  llamada (`.so`/estático/LTO) casi no influye porque el loop está acotado
+  por la latencia de la recurrencia CUSUM. `bench_cwru_lto.c` (flags de
+  build) y `paper.tex` corregidos (PDF aún sin recompilar).
 - Benchmark LTO real (`vigil/tests/bench_cwru_lto.c`, `handwritten_cwru.c`):
-  verifica empíricamente el claim del paper "static linking with LTO
-  recovers the hand-written baseline" — antes no tenía ningún test que lo
-  respaldara. Confirmado: `.so` dinámica 1.17-1.58x más lenta que C a mano,
-  LTO estático 0.65-1.00x (empata o gana por ruido), en 7 corridas
-  independientes. `paper.tex` actualizado con el resultado medido (PDF aún
-  sin recompilar, no hay LaTeX disponible en este entorno).
+  harness que compara `.so` dinámica, `.o` estático+LTO y C escrito a mano
+  con payload variable por iteración. (Su resultado original está
+  corregido arriba.)
 - Soak test del runtime compilado (`vralc/tests/soak_test.c`,
   `docs/SOAK.md`): 10^8 ticks contra el `.so` de VIGIL CWRU 3D, canarios
   de estado, 6 variantes adversariales (NaN/Inf de 1 y 3 canales,

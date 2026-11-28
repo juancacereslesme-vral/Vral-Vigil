@@ -134,6 +134,25 @@ def test_ir_returns_llvm_text():
     assert "float" in r.text
 
 
+def test_ir_fp_contract_is_opt_in():
+    """fp_contract=false por defecto (resultados bit a bit iguales entre
+    targets); con fp_contract=true las fadd/fsub/fmul llevan 'contract'."""
+    default = client.post("/v1/ir", data={"target": "x86_64-pc-linux-gnu"},
+                          files={"file": _vral_file()})
+    contracted = client.post("/v1/ir", data={"target": "x86_64-pc-linux-gnu", "fp_contract": "true"},
+                             files={"file": _vral_file()})
+    assert default.status_code == 200 and contracted.status_code == 200
+    assert " contract " not in default.text
+    assert "fmul contract float" in contracted.text
+    assert "fadd contract float" in contracted.text
+
+
+def test_ir_fp_contract_invalid_bool():
+    r = client.post("/v1/ir", data={"target": "x86_64-pc-linux-gnu", "fp_contract": "talvez"},
+                    files={"file": _vral_file()})
+    assert r.status_code == 422
+
+
 def test_c_returns_c_source():
     """El endpoint /v1/c debe retornar código C99 sin necesidad de LLVM."""
     r = client.post(

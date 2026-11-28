@@ -124,6 +124,11 @@ _COND_JUMP = {
 
 def undefined_symbols(data: bytes) -> set:
     """Símbolos GLOBAL sin definir (SHN_UNDEF) de un ELF32/ELF64. Ignora WEAK."""
+    return elf_symbols(data)[1]
+
+
+def elf_symbols(data: bytes) -> tuple:
+    """(definidos, indefinidos): símbolos GLOBAL de un ELF32/ELF64. Ignora WEAK."""
     if data[:4] != b"\x7fELF":
         raise ValueError("no es un objeto ELF")
     is64, end = data[4] == 2, ("<" if data[5] == 1 else ">")
@@ -138,7 +143,7 @@ def undefined_symbols(data: bytes) -> set:
     secs = [struct.unpack_from(sh_fmt, data, shoff + i * shentsize) for i in range(shnum)]
     SHT_SYMTAB, SHT_DYNSYM = 2, 11
     tabs = [s for s in secs if s[1] == SHT_SYMTAB] or [s for s in secs if s[1] == SHT_DYNSYM]
-    out = set()
+    defined, undefined = set(), set()
     for sec in tabs:
         off, size, link, entsize = sec[4], sec[5], sec[6], sec[9]
         strtab = secs[link][4]
@@ -148,10 +153,12 @@ def undefined_symbols(data: bytes) -> set:
                 st_name, st_info, st_shndx = fields[0], fields[1], fields[3]
             else:
                 st_name, st_info, st_shndx = fields[0], fields[3], fields[5]
-            if st_shndx == 0 and st_name and (st_info >> 4) == 1:   # UNDEF + GLOBAL
-                stop = data.index(b"\0", strtab + st_name)
-                out.add(data[strtab + st_name:stop].decode())
-    return out
+            if not st_name or (st_info >> 4) != 1:                  # solo GLOBAL con nombre
+                continue
+            stop = data.index(b"\0", strtab + st_name)
+            name = data[strtab + st_name:stop].decode()
+            (undefined if st_shndx == 0 else defined).add(name)    # SHN_UNDEF = 0
+    return defined, undefined
 
 
 def classify_a2(undefined: set, softfloat: bool) -> tuple:
@@ -170,19 +177,30 @@ def check_toolchain(target: str) -> bool:
     return shutil.which("llvm-objdump") is not None
 
 def compile_to_obj(spec_src: str, triple: str, outdir: str) -> str | None:
-    """Compila como librería: .so en Linux, .o en bare-metal (como lo entrega la API)."""
-    from compiler import compile_vral   # import tardío: compiler.py requiere Unix
-    spec_path = os.path.join(outdir, "ref.vral")
-    so_path   = os.path.join(outdir, "ref.so")
-    with open(spec_path, "w") as f:
-        f.write(spec_src)
-    rc = compile_vral(spec_path, emit_lib=True, output_path=so_path, target=triple)
-    if rc != 0:
+    """IR de librería (el que entrega la API) → objeto con `clang -c` y los mismos
+    flags por target que compiler.py. Sin enlazar: así también se verifican los
+    targets Linux cruzados (arm64), que no tienen enlazador en el runner."""
+    from compiler import TARGET_EXTRA_FLAGS, _is_baremetal   # tardío: requiere Unix
+    from parser import parse_source_multi
+    from verifier import verify
+    from codegen import generate
+    try:
+        (program,) = parse_source_multi(spec_src, "ref.vral")
+        verify(program)
+        ir = generate(program, emit_lib=True, target=triple)
+    except Exception as e:
+        print("vralc: {}".format(e))
         return None
-    for path in (so_path, os.path.splitext(so_path)[0] + ".o"):
-        if os.path.exists(path):
-            return path
-    return None
+    ll_path, obj_path = os.path.join(outdir, "ref.ll"), os.path.join(outdir, "ref.o")
+    with open(ll_path, "w") as f:
+        f.write(ir)
+    flags = ["-c", "-O3"] + ([] if _is_baremetal(triple) else ["-fPIC"])
+    r = subprocess.run(["clang", "--target={}".format(triple)] + TARGET_EXTRA_FLAGS[triple]
+                       + flags + [ll_path, "-o", obj_path], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stderr.strip()[-500:])
+        return None
+    return obj_path
 
 def disassemble(obj_path: str) -> str:
     try:

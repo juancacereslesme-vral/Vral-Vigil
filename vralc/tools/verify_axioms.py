@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 """
-verify_axioms.py — verifica A1/A2/A3 en el objeto compilado para cada target.
+verify_axioms.py — verifica A1/A2/A3 en el objeto compilado para cada spec × target.
 
 Uso:
     python3 vralc/tools/verify_axioms.py [--spec path/a/spec.vral]
 
-Salida: tabla target × axioma con PASS/FAIL/SKIP (SKIP = toolchain ausente).
+Salida: tabla spec × target × axioma con PASS/FAIL/SKIP (SKIP = toolchain ausente).
 
 A1: sin malloc/free/calloc/realloc/new en el objeto
-A2: sin syscalls directas ni llamadas externas fuera de la whitelist
-A3: sin saltos condicionales dentro de la función de transición (hot path)
+A2: sin syscalls y sin símbolos externos sin resolver. En targets softfloat se
+    admiten solo las rutinas de compiler-rt (__addsf3, __aeabi_fadd...) → RUNTIME.
+    Cualquier otro símbolo (fmaxf, sqrtf, memcpy...) es FAIL: necesita libc/libm.
+A3: sin saltos condicionales en las funciones de transición (hot path)
     EXCEPCIÓN: softfloat targets — A3 se marca SOFTFLOAT (libcalls no son CT)
+
+Specs verificadas por defecto: una de referencia (Mahalanobis + CUSUM, usa max y
+sqrt) y una con vecindad (nb_* + min/max/sqrt), que antes no se cubría.
 """
-import os, sys, re, subprocess, tempfile, shutil
+import os, sys, re, struct, subprocess, tempfile, shutil
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from compiler import compile_vral
 
-# ── Spec de referencia mínimo ─────────────────────────────────────────────
+# ── Specs de referencia ───────────────────────────────────────────────────
 
 _REF_SPEC = """\
 domain RefDomain
@@ -45,6 +49,36 @@ domain RefDomain
 end
 """
 
+_NB_SPEC = """\
+domain NbRef
+    verdicts NORMAL ALERT
+    payload Float32[2]
+    neighborhood spatial max 8
+    model M
+        t Float32
+    end
+    state S
+        lo   Float32
+        hi   Float32
+        avg  Float32
+        vote Float32
+    end
+    transition c neighbors
+        state.lo   := min(nb_min(), sqrt(abs(c.payload[0])))
+        state.hi   := max(nb_max(), c.payload[1])
+        state.avg  := nb_mean()
+        state.vote := nb_vote(model.t) / max(nb_count(), 1.0)
+        state.vote > 0.5 -> ALERT
+        else             -> NORMAL
+    end
+    coherence prev next
+        true
+    end
+end
+"""
+
+SPECS = [("referencia", _REF_SPEC), ("vecindad", _NB_SPEC)]
+
 # ── Configuración de targets ──────────────────────────────────────────────
 # Los triples deben coincidir con TARGET_EXTRA_FLAGS en compiler.py
 
@@ -57,7 +91,7 @@ TARGETS = [
     ("riscv32-bare",    "riscv32-unknown-none-elf",         True),   # softfloat
 ]
 
-# ── Whitelists por axioma ─────────────────────────────────────────────────
+# ── Patrones por axioma ───────────────────────────────────────────────────
 
 _A1_FORBIDDEN = re.compile(
     r'\b(malloc|free|calloc|realloc|_Znwm|_ZdlPv)\b'
@@ -67,31 +101,88 @@ _A2_FORBIDDEN = re.compile(
     r'\b(syscall|svc|ecall|swi|int\s+0x80|__syscall)\b', re.IGNORECASE
 )
 
-# Saltos condicionales por arquitectura (en el disassembly de llvm-objdump)
+# Símbolos que resuelve el enlazador, no una biblioteca.
+_A2_LINKER = {"_GLOBAL_OFFSET_TABLE_"}
+
+# Rutinas de compiler-rt / libgcc para aritmética softfloat (no son libc/libm).
+_A2_RUNTIME = re.compile(
+    r'^__(aeabi_\w+|(add|sub|mul|div|neg)[sd]f3|(eq|ne|lt|le|gt|ge|unord)[sd]f2|'
+    r'float(un)?[sd]i[sd]f|fix(uns)?[sd]f[sd]i|extendsfdf2|truncdfsf2)$'
+)
+
+_COND = r'(eq|ne|lt|gt|le|ge|lo|hi|ls|hs|mi|pl|vs|vc|cs|cc)'
+# Saltos condicionales por arquitectura (en el disassembly de llvm-objdump).
 _COND_JUMP = {
-    "x86-64-linux":  re.compile(r'\bj[a-z]{1,4}\b(?!mp)'),   # je, jne, jl, jg... (no jmp)
-    "arm64-linux":   re.compile(r'\tb\.(eq|ne|lt|gt|le|ge|lo|hi|ls|hs|mi|pl|vs|vc)\b'),
-    "cortex-m4f":    re.compile(r'\bb(eq|ne|lt|gt|le|ge|lo|hi|ls|hs|mi|pl|vs|vc)\b'),
-    "cortex-m0plus": re.compile(r'\bb(eq|ne|lt|gt|le|ge|lo|hi|ls|hs|mi|pl|vs|vc)\b'),
-    "riscv32-bare":  re.compile(r'\b(beq|bne|blt|bge|bltu|bgeu)\b'),
+    "x86-64-linux":  re.compile(r'\bj(?!mp)[a-z]{1,4}\b'),     # je, jne, jl, jg... (no jmp/jmpq)
+    "arm64-linux":   re.compile(r'\tb\.' + _COND + r'\b|\b(cbn?z|tbn?z)\b'),
+    "cortex-m4f":    re.compile(r'\bb' + _COND + r'\b|\bcbn?z\b'),  # bne, beq.w; no b / b.w
+    "cortex-m0plus": re.compile(r'\bb' + _COND + r'\b'),
+    "riscv32-bare":  re.compile(r'\b(beq|bne|blt|bge|bltu|bgeu|beqz|bnez|blez|bgez|bltz|bgtz)\b'),
 }
 
+# ── Símbolos ELF (sin depender de llvm-nm) ────────────────────────────────
+
+def undefined_symbols(data: bytes) -> set:
+    """Símbolos GLOBAL sin definir (SHN_UNDEF) de un ELF32/ELF64. Ignora WEAK."""
+    if data[:4] != b"\x7fELF":
+        raise ValueError("no es un objeto ELF")
+    is64, end = data[4] == 2, ("<" if data[5] == 1 else ">")
+    if is64:
+        shoff, = struct.unpack_from(end + "Q", data, 0x28)
+        shentsize, shnum = struct.unpack_from(end + "HH", data, 0x3A)
+        sh_fmt, sym_fmt = end + "IIQQQQIIQQ", end + "IBBHQQ"
+    else:
+        shoff, = struct.unpack_from(end + "I", data, 0x20)
+        shentsize, shnum = struct.unpack_from(end + "HH", data, 0x2E)
+        sh_fmt, sym_fmt = end + "IIIIIIIIII", end + "IIIBBH"
+    secs = [struct.unpack_from(sh_fmt, data, shoff + i * shentsize) for i in range(shnum)]
+    SHT_SYMTAB, SHT_DYNSYM = 2, 11
+    tabs = [s for s in secs if s[1] == SHT_SYMTAB] or [s for s in secs if s[1] == SHT_DYNSYM]
+    out = set()
+    for sec in tabs:
+        off, size, link, entsize = sec[4], sec[5], sec[6], sec[9]
+        strtab = secs[link][4]
+        for k in range(size // entsize):
+            fields = struct.unpack_from(sym_fmt, data, off + k * entsize)
+            if is64:
+                st_name, st_info, st_shndx = fields[0], fields[1], fields[3]
+            else:
+                st_name, st_info, st_shndx = fields[0], fields[3], fields[5]
+            if st_shndx == 0 and st_name and (st_info >> 4) == 1:   # UNDEF + GLOBAL
+                stop = data.index(b"\0", strtab + st_name)
+                out.add(data[strtab + st_name:stop].decode())
+    return out
+
+
+def classify_a2(undefined: set, softfloat: bool) -> tuple:
+    """(veredicto, símbolos que lo causan): PASS / RUNTIME / FAIL."""
+    rest = sorted(s for s in undefined if s not in _A2_LINKER)
+    runtime = [s for s in rest if _A2_RUNTIME.match(s)]
+    other = [s for s in rest if not _A2_RUNTIME.match(s)]
+    if other or (runtime and not softfloat):
+        return "FAIL", other or runtime
+    return ("RUNTIME", runtime) if runtime else ("PASS", [])
+
+
+# ── Compilación y disassembly ─────────────────────────────────────────────
+
 def check_toolchain(target: str) -> bool:
-    triple_map = dict((t[0], t[1]) for t in TARGETS)
-    triple = triple_map.get(target, "")
-    tool = f"llvm-objdump" if target == "x86-64-linux" else f"{triple.split('-')[0]}-linux-gnu-objdump"
-    # Siempre intentar con llvm-objdump (más portátil)
     return shutil.which("llvm-objdump") is not None
 
 def compile_to_obj(spec_src: str, triple: str, outdir: str) -> str | None:
+    """Compila como librería: .so en Linux, .o en bare-metal (como lo entrega la API)."""
+    from compiler import compile_vral   # import tardío: compiler.py requiere Unix
     spec_path = os.path.join(outdir, "ref.vral")
-    obj_path  = os.path.join(outdir, "ref.o")
+    so_path   = os.path.join(outdir, "ref.so")
     with open(spec_path, "w") as f:
         f.write(spec_src)
-    rc = compile_vral(spec_path, emit_lib=False, output_path=obj_path, target=triple)
+    rc = compile_vral(spec_path, emit_lib=True, output_path=so_path, target=triple)
     if rc != 0:
         return None
-    return obj_path if os.path.exists(obj_path) else None
+    for path in (so_path, os.path.splitext(so_path)[0] + ".o"):
+        if os.path.exists(path):
+            return path
+    return None
 
 def disassemble(obj_path: str) -> str:
     try:
@@ -104,25 +195,28 @@ def disassemble(obj_path: str) -> str:
         return ""
 
 def extract_hot_path(asm: str) -> str:
-    """Extrae solo la función transition del disassembly."""
-    lines = asm.splitlines()
-    in_fn = False
-    result = []
-    for line in lines:
-        if re.search(r'<\w*[Tt]ransition\w*>:', line):
-            in_fn = True
-        elif re.match(r'^[0-9a-f]+ <', line) and in_fn:
-            break
+    """Extrae las funciones de transición (interna y pública) del disassembly."""
+    result, in_fn = [], False
+    for line in asm.splitlines():
+        header = re.match(r'^[0-9a-f]+ <([^>]+)>:', line)
+        if header:
+            in_fn = "transition" in header.group(1).lower()
         if in_fn:
             result.append(line)
     return "\n".join(result) if result else asm  # fallback: todo el asm
 
-def check_axioms(asm: str, hot: str, target: str, softfloat: bool) -> dict:
+def check_axioms(asm: str, hot: str, target: str, softfloat: bool,
+                 undefined: set = frozenset()) -> dict:
     result = {}
     # A1
     result["A1"] = "FAIL" if _A1_FORBIDDEN.search(asm) else "PASS"
-    # A2
-    result["A2"] = "FAIL" if _A2_FORBIDDEN.search(asm) else "PASS"
+    # A2: instrucciones de syscall + símbolos externos
+    if _A2_FORBIDDEN.search(asm):
+        result["A2"] = "FAIL"
+    else:
+        verdict, syms = classify_a2(undefined, softfloat)
+        result["A2"] = verdict if not syms or verdict != "FAIL" else \
+            "FAIL ({})".format(", ".join(syms[:3]))
     # A3
     if softfloat:
         result["A3"] = "SOFTFLOAT"
@@ -139,43 +233,45 @@ def check_axioms(asm: str, hot: str, target: str, softfloat: bool) -> dict:
 def main():
     import argparse
     ap = argparse.ArgumentParser()
-    ap.add_argument("--spec", default=None, help="spec .vral alternativo")
+    ap.add_argument("--spec", default=None, help="spec .vral alternativo (reemplaza a los de referencia)")
     args = ap.parse_args()
 
-    spec_src = _REF_SPEC
+    specs = SPECS
     if args.spec:
         with open(args.spec) as f:
-            spec_src = f.read()
+            specs = [(os.path.basename(args.spec), f.read())]
 
     if not shutil.which("llvm-objdump"):
         print("ERROR: llvm-objdump no encontrado. Instalar llvm.")
         sys.exit(1)
 
-    header = f"{'Target':<20} {'A1 (no-malloc)':<18} {'A2 (no-syscall)':<18} {'A3 (branchless)'}"
+    header = f"{'Spec':<12} {'Target':<16} {'A1 (no-malloc)':<16} {'A2 (no-libc)':<30} {'A3 (branchless)'}"
     print(header)
     print("-" * len(header))
 
     all_pass = True
     verified_count = 0
     with tempfile.TemporaryDirectory(prefix="vral_axioms_") as td:
-        for name, triple, softfloat in TARGETS:
-            tdir = os.path.join(td, name)
-            os.makedirs(tdir)
-            obj = compile_to_obj(spec_src, triple, tdir)
-            if obj is None:
-                print(f"{'  ' + name:<20} {'SKIP (compile fail)'}")
-                continue
-            asm = disassemble(obj)
-            if not asm:
-                print(f"{'  ' + name:<20} {'SKIP (objdump fail)'}")
-                continue
-            hot = extract_hot_path(asm)
-            res = check_axioms(asm, hot, name, softfloat)
-            row = f"  {name:<18} {res['A1']:<18} {res['A2']:<18} {res['A3']}"
-            print(row)
-            verified_count += 1
-            if any(v == "FAIL" for v in res.values()):
-                all_pass = False
+        for spec_name, spec_src in specs:
+            for name, triple, softfloat in TARGETS:
+                tdir = os.path.join(td, spec_name, name)
+                os.makedirs(tdir)
+                obj = compile_to_obj(spec_src, triple, tdir)
+                if obj is None:
+                    print(f"{spec_name:<12} {name:<16} SKIP (compile fail)")
+                    continue
+                asm = disassemble(obj)
+                if not asm:
+                    print(f"{spec_name:<12} {name:<16} SKIP (objdump fail)")
+                    continue
+                with open(obj, "rb") as f:
+                    undefined = undefined_symbols(f.read())
+                hot = extract_hot_path(asm)
+                res = check_axioms(asm, hot, name, softfloat, undefined)
+                print(f"{spec_name:<12} {name:<16} {res['A1']:<16} {res['A2']:<30} {res['A3']}")
+                verified_count += 1
+                if any(v.startswith("FAIL") for v in res.values()):
+                    all_pass = False
 
     print()
     if verified_count == 0:

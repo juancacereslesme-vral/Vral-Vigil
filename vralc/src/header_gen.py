@@ -12,6 +12,7 @@ from ast_nodes import (
     ProgramNode, TypeScalar, TypeArray, TypeMatrix,
     DeclState
 )
+from intrinsics import NB_MAX   # default de 'neighborhood ... max' si no se declara
 
 # Tamaño en bytes de cada tipo base VRAL
 _SIZEOF = {"Float32": 4, "Float64": 8, "Int32": 4, "Bool": 4}
@@ -137,8 +138,11 @@ def generate_header(program: ProgramNode) -> str:
             lines.append(" * @param {:<10} [in]      {} — {}".format(
                 f.name, base_c, f.name))
     if has_neighbors:
+        nb_decl = getattr(d, "neighborhood", None)
+        nb_max = getattr(nb_decl, "max_n", None) or NB_MAX
         lines.append(" * @param nb        [in]      {}* — vecinos (flat, payload_n * nb_n)".format(base_c))
-        lines.append(" * @param nb_n      [in]      int32_t — número de vecinos válidos")
+        lines.append(" * @param nb_n      [in]      int32_t — vecinos en nb; se usan como máximo {m}".format(m=nb_max))
+        lines.append(" *                            (fuera de [0, {m}] se recorta; nunca se lee nb[i] con i >= nb_n)".format(m=nb_max))
     if has_state:
         lines.append(" * @param state     [in/out]  {}[{}] — acumulador; inicializar a 0.0f".format(
             base_c, state_bytes // _SIZEOF.get(

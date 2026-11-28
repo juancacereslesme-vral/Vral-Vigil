@@ -26,12 +26,20 @@
   targets sin FPU (Cortex-M3/M0+, RV32IMC), `sqrt` por software (Newton con
   iteraciones fijas, subnormales escalados; ≤ 1 ulp medido en float32).
   Tests: `test_float_portable.py`.
+- **`.o` bare-metal sin la ABI del header.** `compile_vral` forzaba
+  `emit_lib=False` en targets bare-metal: el `.o` que entrega `/v1/compile`
+  traía el `main` de prueba (`printf` → `puts` sin resolver, y un `main` que
+  choca con el del firmware) y **no** traía `<dominio>_transition`, la función
+  que declara el `.h`. Ahora el IR es siempre el de librería y solo cambia el
+  tipo de salida. Lo detectó el nuevo chequeo A2 en CI.
+  Test: `test_baremetal_object.py` (clang).
 - **`verify_axioms.py`:** A2 ahora lee los símbolos sin resolver del ELF
   (parser propio, sin `llvm-nm`): PASS sin externos, RUNTIME si solo hay
   rutinas de compiler-rt en softfloat, FAIL con cualquier otra (libc/libm).
   Antes solo buscaba instrucciones de syscall. Verifica además un dominio con
-  vecindad, compila como librería (`.so`/`.o`, como la API) en lugar de un
-  ejecutable con `printf`, revisa todas las funciones `*transition*` y el
+  vecindad, compila el IR de librería a objeto con `clang -c` (antes, un
+  ejecutable con `printf`; arm64 quedaba en SKIP por falta de enlazador
+  cruzado), revisa todas las funciones `*transition*` y el
   patrón de x86 ya no cuenta `jmp` como salto condicional. Tests:
   `test_verify_axioms_a2.py` (corren sin clang, con llvmlite).
   Mediciones con llvmlite/LLVM 22; CI las repite con el clang de Ubuntu.

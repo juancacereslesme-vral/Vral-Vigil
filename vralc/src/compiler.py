@@ -6,8 +6,10 @@
 
 import sys
 import os
+import re
 import signal as _signal
 import subprocess
+import tempfile
 import resource as _resource
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -15,7 +17,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from lexer       import tokenize, LexerError
 from parser      import parse_source, parse_source_multi, ParseError
 from verifier    import verify, VerifierError
-from codegen     import generate
+from codegen     import generate, CodegenError, validate_cpu, validate_features
 from header_gen  import generate_header
 
 # Flags extra de clang por target (FPU, ABI, march, etc.)
@@ -69,7 +71,32 @@ def _is_baremetal(target: str) -> bool:
             or target.endswith("-none-eabihf")
             or target.endswith("-none-elf"))
 
-def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = False, emit_lib: bool = False, target: str = None):
+def _native_cpu_features(target_flags: list, target_str: str):
+    """(cpu, features) que clang pone en una función C compilada con
+    -march=native (x86) / -mcpu=native (resto). Copiar exactamente esos
+    valores es lo que hace que el inliner de LTO acepte la transition dentro
+    de un caller C compilado con los mismos flags: con listas iguales no hay
+    'conflicting target features'."""
+    flag = "-march=native" if target_str.startswith(("x86_64", "i386", "i686")) else "-mcpu=native"
+    with tempfile.TemporaryDirectory() as tmp:
+        probe = os.path.join(tmp, "probe.c")
+        out = os.path.join(tmp, "probe.ll")
+        with open(probe, "w") as f:
+            f.write("void vralc_native_probe(void) {}\n")
+        result = _run_clang(["clang"] + target_flags +
+                            [flag, "-O0", "-S", "-emit-llvm", probe, "-o", out])
+        if result.returncode != 0:
+            raise CodegenError("no se pudo resolver --cpu native con clang:\n{}".format(result.stderr))
+        with open(out) as f:
+            ir = f.read()
+    cpu = re.search(r'"target-cpu"="([^"]*)"', ir)
+    feats = re.search(r'"target-features"="([^"]*)"', ir)
+    if not cpu:
+        raise CodegenError("clang no reportó target-cpu para {}".format(flag))
+    return cpu.group(1), (feats.group(1) if feats else None)
+
+def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = False, emit_lib: bool = False,
+                 target: str = None, cpu: str = None, features: str = None, fp_contract: bool = False):
     # A7: validar target en el compilador (no solo en la API)
     if target and target not in TARGET_EXTRA_FLAGS:
         print("vralc: target no soportado: {}".format(target))
@@ -119,9 +146,31 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
         emit_lib = False
         bin_path = os.path.splitext(output_path or base)[0] + ".o"
 
+    # Atributos de subtarget opt-in (--cpu / --features). 'native' se resuelve
+    # acá (necesita clang); los valores se validan antes de llegar al IR.
+    try:
+        if cpu == "native":
+            if baremetal:
+                raise CodegenError("--cpu native no aplica a targets bare-metal ({})".format(target_str))
+            cpu, native_features = _native_cpu_features(target_flags, target_str)
+            # --features explícito se agrega DESPUÉS: en LLVM gana la última
+            # aparición de cada feature, así que actúa como override.
+            features = ",".join(f for f in (native_features, features) if f) or None
+        if cpu:
+            validate_cpu(cpu)
+        if features:
+            features = validate_features(features)
+    except CodegenError as e:
+        print("vralc: {}".format(e))
+        return 1
+    except subprocess.TimeoutExpired:
+        print("vralc: clang excedió el timeout de {}s resolviendo --cpu native".format(_CLANG_TIMEOUT))
+        return 1
+    cg_opts = dict(target=target_str, cpu=cpu, features=features, fp_contract=fp_contract)
+
     if len(programs) == 1:
         # Paso 4a: dominio único — camino existente
-        ir = generate(programs[0], emit_lib=emit_lib, target=target_str)
+        ir = generate(programs[0], emit_lib=emit_lib, **cg_opts)
         with open(ll_path, "w") as f:
             f.write(ir)
         if emit_ir:
@@ -152,7 +201,7 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
         obj_files = []
         for prog in programs:
             dname = prog.domain.name.lower()
-            ir = generate(prog, emit_lib=True, multi_domain=True, target=target_str)
+            ir = generate(prog, emit_lib=True, multi_domain=True, **cg_opts)
             if emit_ir:
                 print("; === dominio: {} ===".format(prog.domain.name))
                 print(ir)
@@ -209,12 +258,24 @@ def main():
         print("      thumbv7m-none-eabi       Cortex-M3 (Blue Pill STM32F103, Arduino Due)")
         print("      thumbv6m-none-eabi       Cortex-M0+ (RP2040 Pico, STM32F0)")
         print("      riscv32-unknown-none-elf RISC-V 32-bit (ESP32-C3, ESP32-C6)")
+        print("  --cpu <nombre>     emitir \"target-cpu\" en cada función (ej: skylake-avx512,")
+        print("                     cortex-m4). 'native' copia cpu+features de lo que clang")
+        print("                     pone en C con -march=native: necesario para que ThinLTO")
+        print("                     inline la transition en un caller compilado así.")
+        print("  --features <lista> emitir \"target-features\" (ej: +avx2,+fma). Reemplaza las")
+        print("                     features del TargetMachine para esas funciones: pasar la")
+        print("                     lista completa, como la emite clang para C.")
+        print("  --fp-contract      permitir fusionar a*b+c en FMA ('contract' en fadd/fsub/")
+        print("                     fmul). Más rápido en CPUs con FMA, pero cambia el redondeo")
+        print("                     y rompe la igualdad bit a bit con targets sin FMA")
+        print("                     (Cortex-M0+, RV32IMC). Ver docs/AXIOMS.md.")
         print("  -h                 esta ayuda")
         return 0
 
     emit_ir  = "--emit-ir"  in args
     emit_lib = "--emit-lib" in args
-    args = [a for a in args if a not in ("--emit-ir", "--emit-lib")]
+    fp_contract = "--fp-contract" in args
+    args = [a for a in args if a not in ("--emit-ir", "--emit-lib", "--fp-contract")]
 
     output = None
     if "-o" in args:
@@ -234,12 +295,23 @@ def main():
         target = args[idx + 1]
         args = args[:idx] + args[idx+2:]
 
+    opts = {}
+    for flag, key in (("--cpu", "cpu"), ("--features", "features")):
+        if flag in args:
+            idx = args.index(flag)
+            if idx + 1 >= len(args):
+                print("vralc: {} requiere un argumento".format(flag))
+                return 1
+            opts[key] = args[idx + 1]
+            args = args[:idx] + args[idx+2:]
+
     if not args:
         print("vralc: falta archivo fuente")
         return 1
 
     source_path = args[0]
-    return compile_vral(source_path, output, emit_ir, emit_lib, target)
+    return compile_vral(source_path, output, emit_ir, emit_lib, target,
+                        fp_contract=fp_contract, **opts)
 
 if __name__ == "__main__":
     sys.exit(main())

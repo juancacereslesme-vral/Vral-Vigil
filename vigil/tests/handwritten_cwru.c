@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Referencia escrita a mano: misma aritmética que motor_health_cwru.vral
-// (mahalanobis 2D con sqrt + CUSUM leaky). Se compila con los mismos flags
-// (-O3 -flto) que el .o generado por vralc para el benchmark de
-// bench_cwru_lto.c, comparando manzanas con manzanas.
+// (mahalanobis 2D con sqrt + CUSUM leaky). Se compila con -O3 -flto como el
+// .o generado por vralc para bench_cwru_lto.c, MÁS -fno-math-errno: el IR
+// de vralc usa @llvm.sqrt.f32 (sin errno), y sin ese flag sqrtf() acá
+// arrastra la rama de errno y la llamada a libm, lo que sesgaba la
+// comparación a favor de VRAL.
 #include <stdint.h>
 #include <math.h>
 

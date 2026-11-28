@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- **Vecindad (`nb_*`): lecturas fuera del buffer.** Las primitivas cargaban
+  `neighbors[i]` para todo `i < max` y descartaban el valor con `select`
+  después: con `nb_n < max` leían memoria ajena (con `nb_n <= 0`, ya en
+  `i = 0`; reproducido con una página de guardia: violación de acceso).
+  Además `nb_vote` recorría siempre 8 vecinos ignorando `neighborhood ... max`,
+  y con `nb_n > max`, `nb_count`/`nb_mean` usaban `nb_n` aunque solo se
+  sumaban `max` vecinos. Ahora todas usan `n_eff = clamp(nb_n, 0, max)` y el
+  puntero de cada vecino se elige con `select` entre `&neighbors[i]` y un
+  vecino de relleno (global constante) con el neutro de la operación. Test con
+  página de guardia (`vralc/tests/test_nb_bounds.py`, clang o llvmlite).
+- **A3 en x86-64 con vecindad.** Los dominios con `nb_*` tenían 20-21 saltos
+  condicionales en `transition` a -O3: x86 no tiene cmov para registros SSE y
+  un `select` de float con condición entera se expande a saltos. Ahora ningún
+  `select` de float depende de un `icmp` (vecinos de relleno con el neutro,
+  `uitofp` para el voto, división por `max(n_eff, 1)`): 0 saltos en x86-64,
+  aarch64 y Cortex-M4F.
+- **A2: sin libm.** `max`/`min` (`llvm.maxnum`/`minnum`) se compilaban a
+  llamadas a `fmaxf`/`fminf` en ARMv7 (Cortex-M4F, ARM32 Linux) y en targets
+  sin FPU, y `sqrt` a `sqrtf` sin FPU: símbolos de libm sin resolver en el
+  objeto, también en el dominio del motor. Ahora, fuera de x86-64/aarch64,
+  `max`/`min` se emiten con `fcmp` + `select` (misma semántica con NaN) y, en
+  targets sin FPU (Cortex-M3/M0+, RV32IMC), `sqrt` por software (Newton con
+  iteraciones fijas, subnormales escalados; ≤ 1 ulp medido en float32).
+  Tests: `test_float_portable.py`.
+- **`verify_axioms.py`:** A2 ahora lee los símbolos sin resolver del ELF
+  (parser propio, sin `llvm-nm`): PASS sin externos, RUNTIME si solo hay
+  rutinas de compiler-rt en softfloat, FAIL con cualquier otra (libc/libm).
+  Antes solo buscaba instrucciones de syscall. Verifica además un dominio con
+  vecindad, compila como librería (`.so`/`.o`, como la API) en lugar de un
+  ejecutable con `printf`, revisa todas las funciones `*transition*` y el
+  patrón de x86 ya no cuenta `jmp` como salto condicional. Tests:
+  `test_verify_axioms_a2.py` (corren sin clang, con llvmlite).
+  Mediciones con llvmlite/LLVM 22; CI las repite con el clang de Ubuntu.
+
 - Benchmark LTO real (`vigil/tests/bench_cwru_lto.c`, `handwritten_cwru.c`):
   verifica empíricamente el claim del paper "static linking with LTO
   recovers the hand-written baseline" — antes no tenía ningún test que lo

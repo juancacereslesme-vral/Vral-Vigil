@@ -123,6 +123,9 @@ RMS horizontal;2;1 min;4;30 s;1,5;10 min
 ```bash
 vralc examples/reglas_rodamiento.csv --emit-lib     # .so + .h
 vralc examples/reglas_rodamiento.csv --emit-alarm   # the generated alarm block
+
+# with a CSV of healthy operation: also the calibrated baseline (.h + .json + report)
+vralc examples/reglas_rodamiento.csv --data examples/datos_sanos_rodamiento.csv --emit-lib
 ```
 
 The table becomes an `alarm` block, which can also be written by hand. It

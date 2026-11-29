@@ -153,12 +153,26 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
-        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        "connect-src 'self'; frame-ancestors 'none';"
-    )
+    response.headers["Content-Security-Policy"] = _CSP
     return response
+
+
+# La landing carga Chart.js y Monaco desde jsdelivr. Se permiten solo esas dos
+# rutas con la versión fijada (no todo el CDN); deben coincidir con las URLs de
+# api/static/index.html. Monaco además pide su CSS y la fuente 'codicon' a la
+# misma ruta, y crea sus web workers desde blob:.
+_CDN_CHARTJS = "https://cdn.jsdelivr.net/npm/chart.js@4.4.3/"
+_CDN_MONACO  = "https://cdn.jsdelivr.net/npm/monaco-editor@0.47.0/"
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' {c} {m}; "
+    "style-src 'self' 'unsafe-inline' {m}; "
+    "font-src 'self' data: {m}; "
+    "img-src 'self' data:; "
+    "worker-src 'self' blob:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none';"
+).format(c=_CDN_CHARTJS, m=_CDN_MONACO)
 
 if _STATIC.is_dir():
     app.mount("/static", StaticFiles(directory=str(_STATIC)), name="static")
@@ -185,6 +199,13 @@ def _capture(fn, *args, **kwargs):
 @app.get("/v1/health")
 def health():
     return {"status": "ok", "version": _VERSION}
+
+
+# Alias sin versión: es la ruta que prueban por defecto los health checks de
+# las plataformas (y la que se suele teclear); antes devolvía 404.
+@app.get("/health", include_in_schema=False)
+def health_alias():
+    return health()
 
 
 @app.post(
@@ -512,7 +533,7 @@ async def calibrate_endpoint(
         if ret != 0:
             raise HTTPException(422, _sanitize_log(log.strip()) or "Error en calibración")
 
-        result = json.loads(pathlib.Path(out_path).read_text())
+        result = json.loads(pathlib.Path(out_path).read_text(encoding="utf-8"))
         return JSONResponse(result)
 
 
@@ -521,7 +542,7 @@ async def calibrate_endpoint(
 def index():
     html_path = _STATIC / "index.html"
     if html_path.exists():
-        return HTMLResponse(html_path.read_text())
+        return HTMLResponse(html_path.read_text(encoding="utf-8"))
     return HTMLResponse("""<!DOCTYPE html>
 <html><head><title>VRAL CaaS</title></head>
 <body><h1>VRAL CaaS</h1>

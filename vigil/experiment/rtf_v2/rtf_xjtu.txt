@@ -1,0 +1,8 @@
+== XJTU (15 runs) ==
+no evaluables (referencia más larga que media vida): XJTU-35Hz12kN-Bearing1_1, XJTU-35Hz12kN-Bearing1_2, XJTU-35Hz12kN-Bearing1_3, XJTU-35Hz12kN-Bearing1_4, XJTU-35Hz12kN-Bearing1_5, XJTU-37.5Hz11kN-Bearing2_2, XJTU-37.5Hz11kN-Bearing2_4, XJTU-40Hz10kN-Bearing3_5
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      1/7            3.3 h        6/7                    6              2.755
+B1 media+3σ RMS           4/7            8.1 h        4/7                    7              3.214
+B2 T² Hotelling           3/7            3.7 h        5/7                    7              3.214
+B3 Isolation Forest       3/7            6.0 h        4/7                    5              2.296
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)

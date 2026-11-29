@@ -1,0 +1,138 @@
+### rtf_ims.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          175.3 h        7/12                  23              0.142
+B1 media+3σ RMS           4/4          248.5 h       10/12                  27              0.166
+B2 T² Hotelling           4/4          308.2 h        8/12                  37              0.228
+B3 Isolation Forest       3/4          308.2 h        7/12                  16              0.099
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4           76.2 h        7/12                  22              0.135
+B1 media+3σ RMS           2/4          521.2 h       10/12                  33              0.203
+B2 T² Hotelling           3/4          393.9 h        9/12                  40              0.246
+B3 Isolation Forest       3/4          393.9 h        8/12                  31              0.191
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev0.5_0.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4           76.2 h        7/12                  22              0.135
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev0.5_0_3.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4           75.9 h        6/12                  16              0.099
+B1 media+3σ RMS           2/4          521.2 h       10/12                  33              0.203
+B2 T² Hotelling           3/4          393.9 h        9/12                  40              0.246
+B3 Isolation Forest       3/4          393.9 h        8/12                  31              0.191
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev0.5_0_7.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4           76.0 h        6/12                  22              0.135
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev0.5_6.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          108.9 h        8/12                  23              0.129
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev0.5_6_3.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          108.7 h        8/12                  24              0.134
+B1 media+3σ RMS           3/4          395.4 h       10/12                  29              0.162
+B2 T² Hotelling           4/4          393.9 h       11/12                  30              0.168
+B3 Isolation Forest       3/4          393.9 h        8/12                  29              0.162
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev1.0_0.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4           76.9 h        6/12                  26              0.160
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev1.0_0_3.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4           76.4 h        6/12                  18              0.111
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev1.0_0_7.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4           76.7 h        6/12                  20              0.123
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_cm_dev1.0_6.txt
+== IMS (12 runs, modo común) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          112.3 h        8/12                  26              0.145
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev0.5_0.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          175.3 h        7/12                  23              0.142
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev0.5_0_3.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4           76.7 h        6/12                  19              0.117
+B1 media+3σ RMS           4/4          248.5 h       10/12                  27              0.166
+B2 T² Hotelling           4/4          308.2 h        8/12                  37              0.228
+B3 Isolation Forest       3/4          308.2 h        7/12                  16              0.099
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev0.5_0_7.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          174.1 h        7/12                  23              0.142
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev0.5_6.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          175.3 h        9/12                  26              0.145
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev0.5_6_3.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          108.7 h        6/12                  22              0.123
+B1 media+3σ RMS           4/4          248.5 h       10/12                  23              0.129
+B2 T² Hotelling           4/4          248.5 h       11/12                  32              0.179
+B3 Isolation Forest       3/4           56.0 h        7/12                  14              0.078
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev1.0_0.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          393.9 h        7/12                  21              0.129
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev1.0_0_3.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      3/4          393.9 h        6/12                  17              0.105
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev1.0_0_7.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      3/4          393.9 h        6/12                  18              0.111
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+
+### rtf_ims_dev1.0_6.txt
+== IMS (12 runs) ==
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      4/4          393.9 h        8/12                  27              0.151
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)
+

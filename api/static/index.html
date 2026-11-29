@@ -1099,12 +1099,13 @@ verdict := C.motorhealth_transition(
           <li><strong>The false-alarm rate is a simulated figure.</strong> The 58 normal test
               ticks (~5&nbsp;s) cannot confirm one false alarm per day on their own; that needs
               long healthy recordings, which CWRU does not have.</li>
-          <li><strong>Long-run false alarms are not solved yet.</strong> On NASA IMS run-to-failure
-              data (pre-registered check), the detector warned 72&nbsp;h before the one clean failure,
-              but a 24&nbsp;h baseline produced far more false alarms than its target, because healthy
-              vibration drifts over weeks and shifts after recording stops. Re-baselining, latched
-              alarms and shaft-level comparison are the next steps
-              (<a href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/vigil/experiment/resultados_ims.md">results</a>).</li>
+          <li><strong>The built-in Mahalanobis&nbsp;+&nbsp;CUSUM detector did not hold up on run-to-failure data.</strong>
+              In pre-registered tests on NASA IMS, FEMTO and XJTU-SY it raised too many false alarms, and on
+              the two new datasets a plain mean&nbsp;+&nbsp;3σ band on RMS did better (70% of failures
+              detected vs 35%). That band logic compiles in VRAL as-is and reproduces the reference exactly
+              on all 32 runs: VRAL's demonstrated value is compiling your alarm logic deterministically, not
+              a detector of its own
+              (<a href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/vigil/experiment/resultados_rtf_v2.md">results</a>).</li>
           <li><strong>No production validation.</strong> Results are on CWRU and NASA IMS, academic
               benchmarks. Field validation on real industrial hardware has not been performed.</li>
           <li><strong>Static model.</strong> VRAL does not retrain or adapt online after deployment.</li>

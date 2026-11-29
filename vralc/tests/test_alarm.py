@@ -418,37 +418,59 @@ def _factors(spec):
 def _random_trace(spec, model, n, rng):
     """Capturas que pasan por todos los casos: normal, sobre cada umbral,
     exactamente en los umbrales y en los bordes de banda, NaN, inf y velocidad
-    fuera de rango. Se generan por tramos para que la persistencia se ejercite;
-    con reglas por punto, cada señal lleva su propio nivel."""
+    fuera de rango. Se generan por tramos para que la persistencia se ejercite:
+    - tranquilos (todo por debajo del despeje, sin capturas inválidas y largos),
+      para que las alarmas se despejen y la siguiente pueda ser solo ALERTA;
+    - con el mismo nivel en todas las señales;
+    - con un nivel distinto en cada señal (reglas por punto)."""
     rows = []
     levels = [0.5, 1.2, 1.8, 3.0, 5.0] + _factors(spec)
     while len(rows) < n:
         k = int(rng.integers(spec.n_bands))
+        mode = rng.choice(["quiet", "same", "each"], p=[0.35, 0.25, 0.40])
         if spec.speed:
             lo, hi = spec.bands[k], spec.bands[k + 1]
-            speed = float(rng.choice([lo + (hi - lo) * rng.random(), hi, lo,
-                                      spec.bands[0] - 1.0, spec.bands[-1] + 1.0]))
-        level = [float(rng.choice(levels)) for _ in spec.signals]
-        for _ in range(int(rng.integers(1, 80))):
+            inside = lo + (hi - lo) * (0.05 + 0.9 * rng.random())
+            speed = inside if mode == "quiet" else float(rng.choice(
+                [inside, hi, lo, spec.bands[0] - 1.0, spec.bands[-1] + 1.0]))
+        if mode == "quiet":
+            level = [0.5] * len(spec.signals)
+            length, p_bad = int(rng.integers(60, 200)), 0.0
+        else:
+            one = float(rng.choice(levels))
+            level = [one if mode == "same" else float(rng.choice(levels)) for _ in spec.signals]
+            length, p_bad = int(rng.integers(1, 80)), 0.02
+        for _ in range(length):
             row = []
             for j, s in enumerate(spec.signals):
                 base = model["base_{}_{}".format(s, k)]
                 jitter = 1.0 if rng.random() < 0.3 else float(1 + 0.1 * rng.standard_normal())
                 row.append(np.float32(level[j] * jitter) * np.float32(base))
-            if rng.random() < 0.02:
+            if rng.random() < p_bad:
                 row[int(rng.integers(len(row)))] = float(rng.choice([np.nan, np.inf, -np.inf]))
             if spec.speed:
-                row.append(speed if rng.random() > 0.01 else float("nan"))
+                row.append(speed if rng.random() > p_bad / 2 else float("nan"))
             rows.append(row)
     return np.array(rows[:n], dtype=np.float32)
 
 
+def test_random_trace_covers_every_verdict():
+    """La traza de la prueba bit a bit pasa por todos los veredictos (sin clang)."""
+    for text in (example_text(), SIMPLE, T.EXAMPLE_TABLA, POINTS_SIMPLE):
+        spec = A.parse_any(text)
+        rng = np.random.default_rng(2026)
+        model = {f: float(np.float32(rng.uniform(0.2, 3.0))) for f in spec.model_fields()}
+        ref = A.Reference(spec, model)
+        seen = {ref.step(row) for row in _random_trace(spec, model, 20000, rng)}
+        assert seen == set(spec.verdicts), (spec.name, seen)
+
+
 POINTS_SIMPLE = spec_text("""
-    signals a b c
+    signals a b z
     tick 1 s
     point a alert > 2 x baseline for 3 s, danger > 4 x baseline for 2 s, clear < 1.5 x baseline for 4 s
     point b alert > 1.25 x baseline for 5 ticks, clear < 1.1 x baseline
-    point c alert > 3 x baseline, clear < 3 x baseline for 2 s
+    point z alert > 3 x baseline, clear < 3 x baseline for 2 s
 """, name="Puntos")
 
 

@@ -164,11 +164,16 @@ Cualquier otro nombre es rechazado por el verificador (Axioma A2).
 | `min`           | 2      | Float           | Mínimo (`llvm.minnum.f32`) |
 | `nonfinite`     | 1      | Bool (i1)       | True si el argumento es NaN o Inf |
 | `anynonfinite`  | 1      | Bool (i1)       | True si algún elemento del vector es no-finito |
-| `nb_count`      | 0      | Float           | Número de vecinos válidos (solo en `transition c neighbors`) |
+| `nb_count`      | 0      | Float           | Número de vecinos considerados, `n_eff` (solo en `transition c neighbors`) |
 | `nb_vote`       | 1      | Float           | Vecinos con score >= umbral (solo en `transition c neighbors`) |
 | `nb_max`        | 0      | Float           | Máximo de scores de vecinos |
 | `nb_min`        | 0      | Float           | Mínimo de scores de vecinos |
 | `nb_mean`       | 0      | Float           | Media de scores de vecinos |
+
+**Vecindad:** las primitivas `nb_*` usan `n_eff = clamp(nb_n, 0, max)`, con `max` el de
+`neighborhood ... max N` (8 si se omite), y solo leen `elem[0]` de los vecinos `i < n_eff`:
+nunca se desreferencia memoria fuera del buffer. `nb_max`/`nb_min` devuelven `-Inf`/`+Inf`
+y `nb_mean` devuelve `0.0` cuando `n_eff = 0`.
 
 **Restricción de `mahalanobis`:** el tercer argumento debe ser un campo de tipo
 matriz del bloque `model`. No se acepta una expresión arbitraria.

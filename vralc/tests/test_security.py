@@ -5,6 +5,8 @@ rechaza identificadores maliciosos.
 """
 import os, sys, time, subprocess, signal
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from parser import parse_source_multi, ParseError
 from verifier import verify, VerifierError
@@ -34,6 +36,18 @@ def test_bad_idents():
 
 # ── 2. Timeout de clang — verificar que el proceso muere ────────────────────
 
+def test_run_clang_kills_hung_process(monkeypatch):
+    """_run_clang (POSIX y Windows) corta un proceso colgado tras el timeout.
+    Tras matarlo hace wait(): si el kill no funcionara, tardaría los 60 s."""
+    import compiler
+    monkeypatch.setattr(compiler, "_CLANG_TIMEOUT", 1)
+    t0 = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        compiler._run_clang([sys.executable, "-c", "import time; time.sleep(60)"])
+    assert time.monotonic() - t0 < 15
+
+
+@pytest.mark.skipif(os.name != "posix", reason="grupos de procesos y SIGKILL: solo POSIX")
 def test_clang_timeout():
     """
     Simula un proceso que cuelga y verifica que después del timeout el PID ya no existe.

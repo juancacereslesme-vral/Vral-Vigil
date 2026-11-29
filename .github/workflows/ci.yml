@@ -25,6 +25,49 @@ jobs:
         run: python3 vralc/tools/verify_axioms.py
       - name: Fuzzing corto del parser
         run: python3 vralc/tests/fuzz_parser.py --manual 500
+      - name: Paquete pip (vralc, vralc-calibrate)
+        run: |
+          python -m venv /tmp/pkg
+          /tmp/pkg/bin/pip install -q ".[calibrate]"
+          cd /tmp
+          /tmp/pkg/bin/vralc --help > /dev/null
+          /tmp/pkg/bin/vralc "$GITHUB_WORKSPACE/examples/server_temp.vral" --emit-lib -o /tmp/server_temp.so
+          test -s /tmp/server_temp.so && test -s /tmp/server_temp.h
+          /tmp/pkg/bin/vralc-calibrate --help > /dev/null
+
+  # Windows: el CLI debe generar IR y .o bare-metal (enlazar una .so de Linux
+  # no es posible ahí y vralc lo dice). Los tests de integración que enlazan
+  # para el host se saltan con -m "not integration".
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencias Python
+        run: pip install -r vigil/requirements.txt pytest
+      - name: clang (LLVM preinstalado en el runner)
+        run: clang --version
+      - name: Tests del compilador
+        run: pytest vralc/tests -m "not integration" -v
+      - name: CLI → IR y .o bare-metal
+        shell: bash
+        run: |
+          mkdir -p build
+          python vralc/src/compiler.py examples/server_temp.vral --emit-lib --emit-ir > /dev/null
+          python vralc/src/compiler.py examples/server_temp.vral --target thumbv7em-none-eabihf -o build/server_temp.o
+          test -s build/server_temp.o && test -s build/server_temp.h
+          out=$(python vralc/src/compiler.py examples/server_temp.vral --emit-lib -o build/x.so 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -q "usa WSL" && ! echo "$out" | grep -q Traceback
+      - name: Paquete pip
+        shell: bash
+        run: |
+          pip install -q .
+          vralc --help > /dev/null
+          vralc examples/server_temp.vral --target thumbv6m-none-eabi -o build/pkg.o
+          test -s build/pkg.o
 
   docker-build:
     runs-on: ubuntu-latest

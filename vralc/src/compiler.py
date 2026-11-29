@@ -10,7 +10,12 @@ import re
 import signal as _signal
 import subprocess
 import tempfile
-import resource as _resource
+try:
+    import resource as _resource   # POSIX: límites de memoria/CPU para clang
+except ImportError:                # Windows: sin rlimits; el timeout sigue aplicando
+    _resource = None
+
+_POSIX = os.name == "posix"
 
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -36,7 +41,7 @@ TARGET_EXTRA_FLAGS = {
     "riscv32-unknown-none-elf":      ["-march=rv32imc", "-mabi=ilp32"],
 }
 
-_CLANG_TIMEOUT = 25   # segundos — hardkill por os.killpg si clang no termina
+_CLANG_TIMEOUT = 25   # segundos — hardkill (grupo de procesos en POSIX) si clang no termina
 
 # Límites de recursos para clang (defensa contra fuente maliciosa que
 # infle el consumo del compilador): 512 MiB de address space, 30 s de CPU.
@@ -51,16 +56,22 @@ def _clang_preexec():
         pass
 
 def _run_clang(cmd: list) -> subprocess.CompletedProcess:
-    """Lanza clang en un nuevo grupo de procesos y lo mata tras _CLANG_TIMEOUT."""
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, start_new_session=True,
-                            preexec_fn=_clang_preexec)
+    """Lanza clang y lo mata tras _CLANG_TIMEOUT. En POSIX, en un grupo de
+    procesos propio y con rlimits; en Windows (sin preexec_fn ni killpg), solo
+    con el timeout."""
+    kwargs = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if _POSIX:
+        kwargs.update(start_new_session=True, preexec_fn=_clang_preexec)
+    proc = subprocess.Popen(cmd, **kwargs)
     try:
         stdout, stderr = proc.communicate(timeout=_CLANG_TIMEOUT)
         return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
     except subprocess.TimeoutExpired:
         try:
-            os.killpg(os.getpgid(proc.pid), _signal.SIGKILL)
+            if _POSIX:
+                os.killpg(os.getpgid(proc.pid), _signal.SIGKILL)
+            else:
+                proc.kill()
         except Exception:
             pass
         proc.wait()
@@ -81,13 +92,13 @@ def _native_cpu_features(target_flags: list, target_str: str):
     with tempfile.TemporaryDirectory() as tmp:
         probe = os.path.join(tmp, "probe.c")
         out = os.path.join(tmp, "probe.ll")
-        with open(probe, "w") as f:
+        with open(probe, "w", encoding="utf-8") as f:
             f.write("void vralc_native_probe(void) {}\n")
         result = _run_clang(["clang"] + target_flags +
                             [flag, "-O0", "-S", "-emit-llvm", probe, "-o", out])
         if result.returncode != 0:
             raise CodegenError("no se pudo resolver --cpu native con clang:\n{}".format(result.stderr))
-        with open(out) as f:
+        with open(out, encoding="utf-8") as f:
             ir = f.read()
     cpu = re.search(r'"target-cpu"="([^"]*)"', ir)
     feats = re.search(r'"target-features"="([^"]*)"', ir)
@@ -109,7 +120,7 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
 
     # Paso 1: leer fuente
     try:
-        with open(source_path, "r") as f:
+        with open(source_path, "r", encoding="utf-8") as f:
             source = f.read()
     except FileNotFoundError:
         print("vralc: archivo no encontrado: {}".format(source_path))
@@ -148,6 +159,15 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
     if baremetal:
         bin_path = os.path.splitext(output_path or base)[0] + ".o"
 
+    # Windows: el .o bare-metal (clang -c) y el IR funcionan con LLVM para
+    # Windows; enlazar una .so o un ejecutable de Linux no (no hay enlazador
+    # ni sysroot de Linux).
+    if not _POSIX and not baremetal and not emit_ir:
+        print("vralc: en Windows, compila un .o bare-metal (--target thumbv7em-none-eabihf, "
+              "thumbv6m-none-eabi, riscv32-unknown-none-elf, ...) o el IR (--emit-ir). "
+              "Para una .so de Linux usa WSL, Docker o la API (/v1/compile).")
+        return 1
+
     # Atributos de subtarget opt-in (--cpu / --features). 'native' se resuelve
     # acá (necesita clang); los valores se validan antes de llegar al IR.
     try:
@@ -173,7 +193,7 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
     if len(programs) == 1:
         # Paso 4a: dominio único — camino existente
         ir = generate(programs[0], emit_lib=emit_lib or baremetal, **cg_opts)
-        with open(ll_path, "w") as f:
+        with open(ll_path, "w", encoding="utf-8") as f:
             f.write(ir)
         if emit_ir:
             print(ir)
@@ -195,7 +215,7 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
         # Generar .h junto al binario cuando se compila como librería
         if emit_lib or baremetal:
             h_path = os.path.splitext(bin_path)[0] + ".h"
-            with open(h_path, "w") as f:
+            with open(h_path, "w", encoding="utf-8") as f:
                 f.write(generate_header(programs[0]))
             print("vralc: header  → {}".format(h_path))
     else:
@@ -209,7 +229,7 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
                 print(ir)
             ll_file = base + "_{}.ll".format(dname)
             obj_file = base + "_{}.o".format(dname)
-            with open(ll_file, "w") as f:
+            with open(ll_file, "w", encoding="utf-8") as f:
                 f.write(ir)
             try:
                 result = _run_clang(

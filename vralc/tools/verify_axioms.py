@@ -192,7 +192,7 @@ def compile_to_obj(spec_src: str, triple: str, outdir: str) -> str | None:
         print("vralc: {}".format(e))
         return None
     ll_path, obj_path = os.path.join(outdir, "ref.ll"), os.path.join(outdir, "ref.o")
-    with open(ll_path, "w") as f:
+    with open(ll_path, "w", encoding="utf-8") as f:
         f.write(ir)
     flags = ["-c", "-O3"] + ([] if _is_baremetal(triple) else ["-fPIC"])
     r = subprocess.run(["clang", "--target={}".format(triple)] + TARGET_EXTRA_FLAGS[triple]
@@ -256,7 +256,7 @@ def main():
 
     specs = SPECS
     if args.spec:
-        with open(args.spec) as f:
+        with open(args.spec, encoding="utf-8") as f:
             specs = [(os.path.basename(args.spec), f.read())]
 
     if not shutil.which("llvm-objdump"):

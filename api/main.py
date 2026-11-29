@@ -68,6 +68,12 @@ _VALID_TARGETS = {
     "riscv32-unknown-none-elf",    # RV32IMC               (ESP32-C3, ESP32-C6)
 }
 
+_FP_CONTRACT_DOC = (
+    "Permitir fusionar a*b+c en FMA (flag 'contract' en fadd/fsub/fmul). Default false: "
+    "con contracción el redondeo depende de si el target tiene FMA, y el mismo .vral deja "
+    "de dar resultados bit a bit iguales entre, p.ej., aarch64 y Cortex-M0+. Ver docs/AXIOMS.md."
+)
+
 def _is_baremetal(target: str) -> bool:
     return (target.endswith("-none-eabi")
             or target.endswith("-none-eabihf")
@@ -193,6 +199,7 @@ async def compile_endpoint(
         "x86_64-pc-linux-gnu",
         description="Target triple: x86_64-pc-linux-gnu | aarch64-linux-gnu | thumbv7em-none-eabihf",
     ),
+    fp_contract: bool = Form(False, description=_FP_CONTRACT_DOC),
 ):
     client_ip = request.client.host if request.client else "unknown"
     if not _check_rate_limit(client_ip):
@@ -228,7 +235,8 @@ async def compile_endpoint(
             ret, log = await asyncio.wait_for(
                 loop.run_in_executor(
                     _COMPILE_EXECUTOR,
-                    lambda: _capture(compile_vral, src, out, emit_ir=False, emit_lib=not baremetal, target=target),
+                    lambda: _capture(compile_vral, src, out, emit_ir=False, emit_lib=not baremetal,
+                                     target=target, fp_contract=fp_contract),
                 ),
                 timeout=_COMPILE_TIMEOUT,
             )
@@ -275,6 +283,7 @@ async def ir_endpoint(
     request: Request,
     file: UploadFile = File(..., description="Archivo .vral"),
     target: str = Form("x86_64-pc-linux-gnu", description="Target triple"),
+    fp_contract: bool = Form(False, description=_FP_CONTRACT_DOC),
 ):
     client_ip = request.client.host if request.client else "unknown"
     if not _check_rate_limit(client_ip):
@@ -301,7 +310,8 @@ async def ir_endpoint(
             ret, ir = await asyncio.wait_for(
                 loop.run_in_executor(
                     None,
-                    lambda: _capture(compile_vral, src, out, emit_ir=True, emit_lib=True, target=target),
+                    lambda: _capture(compile_vral, src, out, emit_ir=True, emit_lib=True,
+                                     target=target, fp_contract=fp_contract),
                 ),
                 timeout=_COMPILE_TIMEOUT,
             )

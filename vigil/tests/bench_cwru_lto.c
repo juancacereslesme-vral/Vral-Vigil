@@ -2,9 +2,10 @@
 //
 // Benchmark: VRAL .so (dinámica, dlopen) vs VRAL .o estático+LTO vs C
 // escrito a mano (mismo binario, mismos parámetros calibrados reales
-// CWRU 2D). Responde el claim del paper (§ Comparison with hand-written C):
-// "static linking with LTO ... recovers the hand-written baseline" —
-// hasta este benchmark, esa frase no tenía ningún test que la respaldara.
+// CWRU 2D). Se escribió para verificar el claim del paper (§ Comparison
+// with hand-written C) "static linking with LTO ... recovers the
+// hand-written baseline". Con una referencia C justa el claim NO se
+// sostiene (ver resultados abajo); el paper fue corregido.
 //
 // FIX METODOLÓGICO IMPORTANTE (no repetir este error): el payload debe
 // VARIAR por iteración. La primera versión usaba un payload constante en
@@ -24,8 +25,13 @@
 //   clang -shared -fPIC -O3 /tmp/mh_cwru_lib.ll -o mh_cwru.so
 //
 //   # 3) .o de VRAL con LTO + referencia en C con LTO + este harness
+//   #    -fno-math-errno en la referencia C es OBLIGATORIO para comparar
+//   #    manzanas con manzanas: el IR de vralc llama a @llvm.sqrt.f32, que
+//   #    no toca errno. Sin el flag, sqrtf() en C conserva la rama de errno
+//   #    + la ruta de llamada a libm (y derrama 4 registros xmm), y la
+//   #    referencia queda artificialmente lenta.
 //   clang -c -O3 -flto /tmp/mh_cwru_lib.ll -o mh_cwru_lto.o
-//   clang -c -O3 -flto vigil/tests/handwritten_cwru.c -o handwritten_lto.o
+//   clang -c -O3 -flto -fno-math-errno vigil/tests/handwritten_cwru.c -o handwritten_lto.o
 //   clang -c -O3 -flto vigil/tests/bench_cwru_lto.c -o bench_cwru_lto.o
 //
 //   # 4) link final CON LTO (clave: -flto también en el paso de enlazado,
@@ -35,17 +41,32 @@
 //
 //   ./bench_cwru_lto ./mh_cwru.so
 //
-// Resultados medidos (2026-07-06, notebook HP 14-dk1xxx, AMD Athlon Silver
-// 3050U — 2 núcleos físicos, 4GB RAM; NO un servidor dedicado como el Xeon
-// del paper — los números absolutos no son comparables, la RELACIÓN entre
-// los tres sí). 4 corridas independientes:
+//   # Variante con -march=native: el .ll necesita los MISMOS atributos de
+//   # subtarget que el C, o ThinLTO no inlinea la transition ("conflicting
+//   # target features"). Generarlo con:
+//   #   vralc ... --emit-lib --emit-ir --cpu native [--fp-contract]
 //
-//   VRAL .so (dlopen)     vs C a mano:  1.32x – 1.58x más lento
-//   VRAL .o estático+LTO  vs C a mano:  0.65x – 1.00x  (empata o gana por ruido)
+// Resultado anterior RETIRADO (2026-07-06, AMD Athlon Silver 3050U):
+// "VRAL .o estático+LTO vs C a mano: 0.65x – 1.00x". Estaba sesgado: la
+// referencia C se compilaba SIN -fno-math-errno (ver arriba), así que VRAL
+// parecía empatar o ganar.
 //
-// Confirma el claim: LTO recupera el baseline de C escrito a mano. El
-// cuello de botella medido es específicamente el límite de biblioteca
-// dinámica (dlopen), no el código generado por vralc en sí.
+// Resultado con la referencia corregida (2026-11-28, DigitalOcean
+// CPU-Optimized, Xeon Platinum 8280, Ubuntu 24.04, clang 23.1.6, -O3
+// -march=native; ns/tick, mismo kernel CWRU y mismos parámetros que acá,
+// pero medido con un harness aparte — no este archivo — que intercala los
+// kernels: mediana de 11 rondas de 2·10^7 ticks):
+//
+//   C a mano (-fno-math-errno)                    ~5.65  (1.00x)
+//   VRAL (IR de main)                             ~7.1   (1.20x – 1.27x)
+//   VRAL con 'contract' en fadd/fsub/fmul, LTO    ~5.95  (1.05x)
+//
+// El loop está acotado por la LATENCIA de la recurrencia de estado CUSUM,
+// así que el modo de llamada (.so / estático / LTO) casi no cambia nada en
+// Linux. La brecha era del código generado: sin contracción a FMA (clang sí
+// contrae el C por defecto) y con reducciones sembradas en +0.0. Con
+// vralc >= este cambio las semillas ya no se emiten y --fp-contract es
+// opt-in (cambia el redondeo entre targets, ver docs/AXIOMS.md).
 #include <stdio.h>
 #include <stdint.h>
 #include <time.h>

@@ -9,13 +9,34 @@
 # 'fadd 0.0, 0.0' (= 0) para builtins/variables/campos desconocidos, lo que
 # producia detectores incorrectos que "compilaban OK".
 
-import sys, os
+import sys, os, re
 sys.path.insert(0, os.path.dirname(__file__))
 from ast_nodes import *
 from intrinsics import INTRINSICS, NB_MAX
 
 class CodegenError(Exception):
     pass
+
+# Valores de "target-cpu"/"target-features": van dentro de un string del IR,
+# así que se validan contra un alfabeto cerrado (sin comillas, llaves ni
+# espacios) para que no se pueda inyectar IR arbitrario por esta vía.
+_CPU_RE     = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$")
+_FEATURE_RE = re.compile(r"^[+-][A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+
+def validate_cpu(cpu: str) -> str:
+    if not _CPU_RE.match(cpu or ""):
+        raise CodegenError("target-cpu inválido: {!r}".format(cpu))
+    return cpu
+
+def validate_features(features: str) -> str:
+    """'+avx2,+fma,-avx512f' -> igual, validado. Vacíos se descartan."""
+    items = [f.strip() for f in (features or "").split(",") if f.strip()]
+    if not items:
+        raise CodegenError("target-features vacío")
+    for f in items:
+        if not _FEATURE_RE.match(f):
+            raise CodegenError("target-feature inválido: {!r} (formato: +nombre o -nombre)".format(f))
+    return ",".join(items)
 
 # Mapeo de tipos VRAL a tipos LLVM IR
 LLVM_TYPES = {
@@ -91,11 +112,34 @@ def collect_called(domain) -> set:
 
 
 class CodeGen:
-    def __init__(self, program: ProgramNode, multi_domain: bool = False, target: str = None):
+    def __init__(self, program: ProgramNode, multi_domain: bool = False, target: str = None,
+                 cpu: str = None, features: str = None, fp_contract: bool = False):
         self.program = program
         self.domain = program.domain
         self.target = target or "x86_64-pc-linux-gnu"
         self._multi_domain = multi_domain  # usa linkage internal en helpers
+        # Atributos de función "target-cpu"/"target-features" (opt-in).
+        # Sin ellos (default) el subtarget de cada función sale del
+        # TargetMachine que compile el .ll — comportamiento histórico. Con
+        # ThinLTO eso no alcanza: el TargetMachine del linker recibe solo
+        # -mcpu (sin la lista de features), y el inliner rechaza la
+        # transition por "conflicting target features" frente a un caller
+        # C compilado con -march=native. Ver docs/AXIOMS.md.
+        attrs = []
+        if cpu:
+            attrs.append('"target-cpu"="{}"'.format(validate_cpu(cpu)))
+        if features:
+            attrs.append('"target-features"="{}"'.format(validate_features(features)))
+        self.fn_attrs = " ".join(attrs)
+        # Flags fast-math por instrucción en fadd/fsub/fmul. 'contract'
+        # permite fusionar a*b+c en FMA (lo que clang ya hace en C con su
+        # -ffp-contract=on por defecto). Opt-in: cambia el redondeo respecto
+        # de targets sin FMA (Cortex-M0+, RV32IMC) → rompe la igualdad bit a
+        # bit entre targets. Ver docs/AXIOMS.md.
+        fmf = " contract" if fp_contract else ""
+        self.FADD = "fadd" + fmf
+        self.FSUB = "fsub" + fmf
+        self.FMUL = "fmul" + fmf
         self.lines = []
         self.reg = 0
         self.model_fields = {}   # name -> (idx, vral_type)
@@ -130,6 +174,33 @@ class CodeGen:
     def fresh(self) -> str:
         self.reg += 1
         return "%r{}".format(self.reg)
+
+    @property
+    def _fa(self) -> str:
+        """Sufijo para cada 'define ...(...)': referencia al grupo de atributos."""
+        return " #0" if self.fn_attrs else ""
+
+    def _sum(self, terms, name=None) -> str:
+        """Suma left-fold ((t0 + t1) + t2) + ... empezando por el PRIMER término.
+
+        Antes cada reducción arrancaba en 'fadd 0.0, 0.0' y sumaba t0 encima.
+        0.0 + x no es x cuando x = -0.0, así que LLVM no puede borrar esa
+        suma sin 'nsz': quedaba un vaddss/vaddps contra un registro en cero
+        por reducción y por tick. El orden de asociación es el mismo; solo
+        cambia el signo de un resultado exactamente cero (-0.0 en vez de
+        +0.0 cuando todos los términos son -0.0).
+
+        name(k) da el nombre del registro de la k-ésima suma parcial (k>=1);
+        sin name se usan registros frescos.
+        """
+        if not terms:
+            return "0.0"
+        acc = terms[0]
+        for k, t in enumerate(terms[1:], start=1):
+            r = name(k) if name else self.fresh()
+            self.emit("  {} = {} {} {}, {}".format(r, self.FADD, self.bt, acc, t))
+            acc = r
+        return acc
 
     def build(self, emit_lib: bool = False) -> str:
         d = self.domain
@@ -183,6 +254,9 @@ class CodeGen:
         for decl in sorted(self.declares):
             self.lines.insert(body_start, decl)
             body_start += 1
+        if self.fn_attrs:
+            self.emit("")
+            self.emit("attributes #0 = {{ {} }}".format(self.fn_attrs))
         return "\n".join(self.lines)
 
     # ----- Tipos -----
@@ -299,45 +373,47 @@ class CodeGen:
     def emit_builtin_distancia(self):
         bt, pt, n = self.bt, self.pt, self.n
         self.emit("; builtin: distancia euclidiana sqrt(sum (a_i-b_i)^2)")
-        self.emit("define {}{} @distancia({} %a, {} %b) {{".format(self._lk, bt, pt, pt))
+        self.emit("define {}{} @distancia({} %a, {} %b){} {{".format(self._lk, bt, pt, pt, self._fa))
         self.emit("entry:")
-        acc = "%acc0"
-        self.emit("  {} = fadd {} 0.0, 0.0".format(acc, bt))
+        terms = []
         for i in range(n):
             self.emit("  %a{i} = extractvalue {pt} %a, {i}".format(i=i, pt=pt))
             self.emit("  %b{i} = extractvalue {pt} %b, {i}".format(i=i, pt=pt))
-            self.emit("  %d{i} = fsub {bt} %a{i}, %b{i}".format(i=i, bt=bt))
-            self.emit("  %sq{i} = fmul {bt} %d{i}, %d{i}".format(i=i, bt=bt))
-            self.emit("  %acc{i1} = fadd {bt} %acc{i}, %sq{i}".format(i=i, i1=i+1, bt=bt))
-        res = self._sqrt("%acc{}".format(n))
+            self.emit("  %d{i} = {fsub} {bt} %a{i}, %b{i}".format(i=i, bt=bt, fsub=self.FSUB))
+            self.emit("  %sq{i} = {fmul} {bt} %d{i}, %d{i}".format(i=i, bt=bt, fmul=self.FMUL))
+            terms.append("%sq{}".format(i))
+        acc = self._sum(terms, lambda k: "%acc{}".format(k))
+        res = self._sqrt(acc)
         self.emit("  ret {} {}".format(bt, res))
         self.emit("}")
 
     def emit_builtin_dot(self):
         bt, pt, n = self.bt, self.pt, self.n
         self.emit("; builtin: dot product sum a_i*b_i")
-        self.emit("define {}{} @dot({} %a, {} %b) {{".format(self._lk, bt, pt, pt))
+        self.emit("define {}{} @dot({} %a, {} %b){} {{".format(self._lk, bt, pt, pt, self._fa))
         self.emit("entry:")
-        self.emit("  %acc0 = fadd {} 0.0, 0.0".format(bt))
+        terms = []
         for i in range(n):
             self.emit("  %a{i} = extractvalue {pt} %a, {i}".format(i=i, pt=pt))
             self.emit("  %b{i} = extractvalue {pt} %b, {i}".format(i=i, pt=pt))
-            self.emit("  %p{i} = fmul {bt} %a{i}, %b{i}".format(i=i, bt=bt))
-            self.emit("  %acc{i1} = fadd {bt} %acc{i}, %p{i}".format(i=i, i1=i+1, bt=bt))
-        self.emit("  ret {} %acc{}".format(bt, n))
+            self.emit("  %p{i} = {fmul} {bt} %a{i}, %b{i}".format(i=i, bt=bt, fmul=self.FMUL))
+            terms.append("%p{}".format(i))
+        acc = self._sum(terms, lambda k: "%acc{}".format(k))
+        self.emit("  ret {} {}".format(bt, acc))
         self.emit("}")
 
     def emit_builtin_norm(self):
         bt, pt, n = self.bt, self.pt, self.n
         self.emit("; builtin: norm sqrt(sum a_i^2)")
-        self.emit("define {}{} @norm({} %a) {{".format(self._lk, bt, pt))
+        self.emit("define {}{} @norm({} %a){} {{".format(self._lk, bt, pt, self._fa))
         self.emit("entry:")
-        self.emit("  %acc0 = fadd {} 0.0, 0.0".format(bt))
+        terms = []
         for i in range(n):
             self.emit("  %a{i} = extractvalue {pt} %a, {i}".format(i=i, pt=pt))
-            self.emit("  %sq{i} = fmul {bt} %a{i}, %a{i}".format(i=i, bt=bt))
-            self.emit("  %acc{i1} = fadd {bt} %acc{i}, %sq{i}".format(i=i, i1=i+1, bt=bt))
-        res = self._sqrt("%acc{}".format(n))
+            self.emit("  %sq{i} = {fmul} {bt} %a{i}, %a{i}".format(i=i, bt=bt, fmul=self.FMUL))
+            terms.append("%sq{}".format(i))
+        acc = self._sum(terms, lambda k: "%acc{}".format(k))
+        res = self._sqrt(acc)
         self.emit("  ret {} {}".format(bt, res))
         self.emit("}")
 
@@ -349,26 +425,30 @@ class CodeGen:
         # El verifier garantiza que sea una matriz NxN del model (cualquier nombre).
         mt = "[{n} x [{n} x {bt}]]".format(n=n, bt=bt)
         self.emit("; builtin: mahalanobis sqrt(d^T * inv_cov * d), d = a-b")
-        self.emit("define {}{} @mahalanobis({} %a, {} %b, {} %M) {{".format(self._lk, bt, pt, pt, mt))
+        self.emit("define {}{} @mahalanobis({} %a, {} %b, {} %M){} {{".format(
+            self._lk, bt, pt, pt, mt, self._fa))
         self.emit("entry:")
         for i in range(n):
             self.emit("  %a{i} = extractvalue {pt} %a, {i}".format(i=i, pt=pt))
             self.emit("  %b{i} = extractvalue {pt} %b, {i}".format(i=i, pt=pt))
-            self.emit("  %d{i} = fsub {bt} %a{i}, %b{i}".format(i=i, bt=bt))
+            self.emit("  %d{i} = {fsub} {bt} %a{i}, %b{i}".format(i=i, bt=bt, fsub=self.FSUB))
         # tmp_i = sum_j M[i][j]*d_j
+        rows = []
         for i in range(n):
-            self.emit("  %row{i}_0 = fadd {bt} 0.0, 0.0".format(i=i, bt=bt))
+            prods = []
             for j in range(n):
                 self.emit("  %M{i}_{j} = extractvalue {mt} %M, {i}, {j}".format(i=i, j=j, mt=mt))
-                self.emit("  %pr{i}_{j} = fmul {bt} %M{i}_{j}, %d{j}".format(i=i, j=j, bt=bt))
-                self.emit("  %row{i}_{j1} = fadd {bt} %row{i}_{j}, %pr{i}_{j}".format(
-                    i=i, j=j, j1=j+1, bt=bt))
+                self.emit("  %pr{i}_{j} = {fmul} {bt} %M{i}_{j}, %d{j}".format(
+                    i=i, j=j, bt=bt, fmul=self.FMUL))
+                prods.append("%pr{}_{}".format(i, j))
+            rows.append(self._sum(prods, lambda k, i=i: "%row{}_{}".format(i, k)))
         # quad = sum_i d_i * tmp_i
-        self.emit("  %q0 = fadd {} 0.0, 0.0".format(bt))
+        qms = []
         for i in range(n):
-            self.emit("  %qm{i} = fmul {bt} %d{i}, %row{i}_{n}".format(i=i, n=n, bt=bt))
-            self.emit("  %q{i1} = fadd {bt} %q{i}, %qm{i}".format(i=i, i1=i+1, bt=bt))
-        quad = "%q{}".format(n)
+            self.emit("  %qm{i} = {fmul} {bt} %d{i}, {row}".format(
+                i=i, bt=bt, row=rows[i], fmul=self.FMUL))
+            qms.append("%qm{}".format(i))
+        quad = self._sum(qms, lambda k: "%q{}".format(k))
         # sqrt con guarda quad>0 (M deberia ser PSD; si no, score 0, como el motor Julia)
         sq = self._sqrt(quad)
         self.emit("  %pos = fcmp ogt {} {}, 0.0".format(bt, quad))
@@ -380,15 +460,16 @@ class CodeGen:
         bt, pt, n = self.bt, self.pt, self.n
         n_lit = "{:.1f}".format(float(n))
         self.emit("; builtin: rms sqrt(sum a_i^2 / n)")
-        self.emit("define {}{} @rms({} %a) {{".format(self._lk, bt, pt))
+        self.emit("define {}{} @rms({} %a){} {{".format(self._lk, bt, pt, self._fa))
         self.emit("entry:")
-        self.emit("  %rms_acc0 = fadd {} 0.0, 0.0".format(bt))
+        terms = []
         for i in range(n):
             self.emit("  %rms_a{i} = extractvalue {pt} %a, {i}".format(i=i, pt=pt))
-            self.emit("  %rms_sq{i} = fmul {bt} %rms_a{i}, %rms_a{i}".format(i=i, bt=bt))
-            self.emit("  %rms_acc{i1} = fadd {bt} %rms_acc{i}, %rms_sq{i}".format(
-                i=i, i1=i+1, bt=bt))
-        self.emit("  %rms_mean = fdiv {} %rms_acc{}, {}".format(bt, n, n_lit))
+            self.emit("  %rms_sq{i} = {fmul} {bt} %rms_a{i}, %rms_a{i}".format(
+                i=i, bt=bt, fmul=self.FMUL))
+            terms.append("%rms_sq{}".format(i))
+        acc = self._sum(terms, lambda k: "%rms_acc{}".format(k))
+        self.emit("  %rms_mean = fdiv {} {}, {}".format(bt, acc, n_lit))
         res = self._sqrt("%rms_mean")
         self.emit("  ret {} {}".format(bt, res))
         self.emit("}")
@@ -397,31 +478,33 @@ class CodeGen:
         bt, pt, n = self.bt, self.pt, self.n
         n_lit = "{:.1f}".format(float(n))
         self.emit("; builtin: kurtosis m4/m2^2 (Fisher-Pearson sin exceso)")
-        self.emit("define {}{} @kurtosis({} %a) {{".format(self._lk, bt, pt))
+        self.emit("define {}{} @kurtosis({} %a){} {{".format(self._lk, bt, pt, self._fa))
         self.emit("entry:")
         # Paso 1: media
-        self.emit("  %kt_sum0 = fadd {} 0.0, 0.0".format(bt))
+        xs = []
         for i in range(n):
             self.emit("  %kt_x{i} = extractvalue {pt} %a, {i}".format(i=i, pt=pt))
-            self.emit("  %kt_sum{i1} = fadd {bt} %kt_sum{i}, %kt_x{i}".format(
-                i=i, i1=i+1, bt=bt))
-        self.emit("  %kt_mean = fdiv {} %kt_sum{}, {}".format(bt, n, n_lit))
+            xs.append("%kt_x{}".format(i))
+        ksum = self._sum(xs, lambda k: "%kt_sum{}".format(k))
+        self.emit("  %kt_mean = fdiv {} {}, {}".format(bt, ksum, n_lit))
         # Paso 2: m2 y m4
-        self.emit("  %kt_m2a0 = fadd {} 0.0, 0.0".format(bt))
-        self.emit("  %kt_m4a0 = fadd {} 0.0, 0.0".format(bt))
+        d2s, d4s = [], []
         # Separador '_' obligatorio tras d2/d4: sin él, %kt_d2{i} con i=0 produce
         # %kt_d20, que choca con %kt_d{i} para i=20 (IR inválido con n >= 21).
         for i in range(n):
-            self.emit("  %kt_d{i} = fsub {bt} %kt_x{i}, %kt_mean".format(i=i, bt=bt))
-            self.emit("  %kt_d2_{i} = fmul {bt} %kt_d{i}, %kt_d{i}".format(i=i, bt=bt))
-            self.emit("  %kt_d4_{i} = fmul {bt} %kt_d2_{i}, %kt_d2_{i}".format(i=i, bt=bt))
-            self.emit("  %kt_m2a{i1} = fadd {bt} %kt_m2a{i}, %kt_d2_{i}".format(
-                i=i, i1=i+1, bt=bt))
-            self.emit("  %kt_m4a{i1} = fadd {bt} %kt_m4a{i}, %kt_d4_{i}".format(
-                i=i, i1=i+1, bt=bt))
-        self.emit("  %kt_m2 = fdiv {} %kt_m2a{}, {}".format(bt, n, n_lit))
-        self.emit("  %kt_m4 = fdiv {} %kt_m4a{}, {}".format(bt, n, n_lit))
-        self.emit("  %kt_m2sq = fmul {} %kt_m2, %kt_m2".format(bt))
+            self.emit("  %kt_d{i} = {fsub} {bt} %kt_x{i}, %kt_mean".format(
+                i=i, bt=bt, fsub=self.FSUB))
+            self.emit("  %kt_d2_{i} = {fmul} {bt} %kt_d{i}, %kt_d{i}".format(
+                i=i, bt=bt, fmul=self.FMUL))
+            self.emit("  %kt_d4_{i} = {fmul} {bt} %kt_d2_{i}, %kt_d2_{i}".format(
+                i=i, bt=bt, fmul=self.FMUL))
+            d2s.append("%kt_d2_{}".format(i))
+            d4s.append("%kt_d4_{}".format(i))
+        m2a = self._sum(d2s, lambda k: "%kt_m2a{}".format(k))
+        m4a = self._sum(d4s, lambda k: "%kt_m4a{}".format(k))
+        self.emit("  %kt_m2 = fdiv {} {}, {}".format(bt, m2a, n_lit))
+        self.emit("  %kt_m4 = fdiv {} {}, {}".format(bt, m4a, n_lit))
+        self.emit("  %kt_m2sq = {} {} %kt_m2, %kt_m2".format(self.FMUL, bt))
         self.emit("  %kt_pos = fcmp ogt {} %kt_m2sq, 0.0".format(bt))
         self.emit("  %kt_raw = fdiv {} %kt_m4, %kt_m2sq".format(bt))
         self.emit("  %kt_out = select i1 %kt_pos, {bt} %kt_raw, {bt} 0.0".format(bt=bt))
@@ -538,46 +621,38 @@ class CodeGen:
         # Bucle DESENROLLADO hasta el max declarado (A_SYS: sin loops dinámicos).
         bt = self.bt
         threshold = args[0]
-        acc = self.fresh()
-        self.emit("  {} = fadd {} 0.0, 0.0".format(acc, bt))
+        ones = []
         for i in range(self._get_nb_max_n()):
             inr, score = self._nb_score(i, "zero")
-            above, both, one, new_acc = (self.fresh() for _ in range(4))
+            above, both, one = (self.fresh() for _ in range(3))
             self.emit("  {} = fcmp oge {} {}, {}".format(above, bt, score, threshold))
             self.emit("  {} = and i1 {}, {}".format(both, inr, above))
             self.emit("  {} = uitofp i1 {} to {}".format(one, both, bt))   # 0.0 / 1.0
-            self.emit("  {} = fadd {} {}, {}".format(new_acc, bt, acc, one))
-            acc = new_acc
-        self.emit("  {} = fadd {} {}, 0.0".format(r, bt, acc))
+            ones.append(one)
+        # Cada término es +0.0 o 1.0: sumar desde el primero da el mismo valor
+        # exacto que sembrar en 0.0. Se devuelve el acumulador sin copia.
+        return self._sum(ones)
 
-    def _nb_reduce(self, r, kind):
+    def _nb_reduce(self, kind):
         # max/min de elem[0] sobre vecinos válidos; -Inf/+Inf si n_eff = 0.
-        bt = self.bt
-        fill, init = ("neginf", self.NEG_INF) if kind == "max" else ("posinf", self.POS_INF)
-        acc = self.fresh()
-        self.emit("  {} = fadd {} {}, 0.0".format(acc, bt, init))
+        # El acumulador arranca en la constante (sin 'fadd ±Inf, 0.0').
+        fill, acc = ("neginf", self.NEG_INF) if kind == "max" else ("posinf", self.POS_INF)
         for i in range(self._get_nb_max_n()):
             _, score = self._nb_score(i, fill)
             acc = self._fminmax(acc, score, kind)
-        self.emit("  {} = fadd {} {}, 0.0".format(r, bt, acc))
+        return acc
 
     def _ce_nb_max(self, r, args):
-        self._nb_reduce(r, "max")
+        return self._nb_reduce("max")
 
     def _ce_nb_min(self, r, args):
-        self._nb_reduce(r, "min")
+        return self._nb_reduce("min")
 
     def _ce_nb_mean(self, r, args):
         # Media de elem[0] sobre vecinos válidos (los de relleno aportan 0.0).
         # Divide por max(n_eff, 1): con n_eff = 0 la suma es 0 y el resultado 0.0.
         bt = self.bt
-        acc = self.fresh()
-        self.emit("  {} = fadd {} 0.0, 0.0".format(acc, bt))
-        for i in range(self._get_nb_max_n()):
-            _, score = self._nb_score(i, "zero")
-            new_acc = self.fresh()
-            self.emit("  {} = fadd {} {}, {}".format(new_acc, bt, acc, score))
-            acc = new_acc
+        acc = self._sum([self._nb_score(i, "zero")[1] for i in range(self._get_nb_max_n())])
         is_zero, denom_i, denom = self.fresh(), self.fresh(), self.fresh()
         self.emit("  {} = icmp eq i32 %nb_neff, 0".format(is_zero))
         self.emit("  {} = select i1 {}, i32 1, i32 %nb_neff".format(denom_i, is_zero))
@@ -634,7 +709,7 @@ class CodeGen:
             # que el orquestador sostiene entre eventos (A2 sin romper A1).
             params.append("%StateType* %state_ptr")
         linkage = "internal " if self._multi_domain else ""
-        self.emit("define {}i8 @transition({}) {{".format(linkage, ", ".join(params)))
+        self.emit("define {}i8 @transition({}){} {{".format(linkage, ", ".join(params), self._fa))
         self.emit("entry:")
         if has_neighbors:
             self._emit_nb_prologue()
@@ -669,10 +744,10 @@ class CodeGen:
                 expr_reg = self.emit_expr(stmt.value, local_vars)
                 self.state_vars[stmt.field] = expr_reg
             else:  # StmtLet
-                expr_reg = self.emit_expr(stmt.value, local_vars)
-                reg = self.fresh()
-                self.emit("  {} = fadd {} {}, 0.0".format(reg, bt, expr_reg))
-                local_vars[stmt.name] = reg
+                # En SSA el let es solo un nombre para el valor: sin copia.
+                # (Antes: 'fadd x, 0.0', que LLVM no puede borrar sin 'nsz'
+                # porque convierte -0.0 en +0.0.)
+                local_vars[stmt.name] = self.emit_expr(stmt.value, local_vars)
         # Combinar condiciones guard: AND lógico (todas deben cumplirse).
         guard_ok = None
         if guard_regs:
@@ -731,9 +806,9 @@ class CodeGen:
     def emit_expr(self, expr, local_vars) -> str:
         bt, pt = self.bt, self.pt
         if isinstance(expr, ExprNumber):
-            r = self.fresh()
-            self.emit("  {} = fadd {} 0.0, {}".format(r, bt, expr.value))
-            return r
+            # Literal como operando constante, sin 'fadd 0.0, c'. Mismo texto
+            # que antes en el slot del operando, así que el valor no cambia.
+            return "{}".format(expr.value)
         elif isinstance(expr, ExprBool):
             r = self.fresh()
             self.emit("  {} = add i1 0, {}".format(r, 1 if expr.value else 0))
@@ -766,8 +841,10 @@ class CodeGen:
             if spec.returns_bool:
                 return self._emit_finiteness(expr.func, args[0])
             r = self.fresh()
-            self._call_emitters[expr.func](r, args)
-            return r
+            # Un emisor puede devolver el registro (o constante) que ya tiene
+            # el resultado, en vez de copiarlo a r con 'fadd x, 0.0'.
+            out = self._call_emitters[expr.func](r, args)
+            return out or r
         elif isinstance(expr, ExprBinOp):
             l  = self.emit_expr(expr.left,  local_vars)
             ri = self.emit_expr(expr.right, local_vars)
@@ -776,7 +853,7 @@ class CodeGen:
                 op_map = {"<":"olt",">":"ogt","<=":"ole",">=":"oge","==":"oeq","!=":"one"}
                 self.emit("  {} = fcmp {} {} {}, {}".format(r, op_map[expr.op], bt, l, ri))
             else:
-                op_map = {"+":"fadd","-":"fsub","*":"fmul","/":"fdiv"}
+                op_map = {"+": self.FADD, "-": self.FSUB, "*": self.FMUL, "/": "fdiv"}
                 if expr.op not in op_map:
                     raise CodegenError("operador no soportado: '{}'".format(expr.op))
                 self.emit("  {} = {} {} {}, {}".format(r, op_map[expr.op], bt, l, ri))
@@ -784,7 +861,7 @@ class CodeGen:
         elif isinstance(expr, ExprUnaryOp):
             operand = self.emit_expr(expr.operand, local_vars)
             r = self.fresh()
-            self.emit("  {} = fsub {} 0.0, {}".format(r, bt, operand))
+            self.emit("  {} = {} {} 0.0, {}".format(r, self.FSUB, bt, operand))
             return r
         elif isinstance(expr, ExprIndex):
             # prev[i] / next[i] en cuerpo de coherence — extractvalue literal
@@ -804,7 +881,7 @@ class CodeGen:
         body = self.domain.coherence.body
         self.emit("; coherence: valida consistencia entre payloads consecutivos")
         linkage = "internal " if self._multi_domain else ""
-        self.emit("define {}i1 @coherence({} %prev, {} %next) {{".format(linkage, pt, pt))
+        self.emit("define {}i1 @coherence({} %prev, {} %next){} {{".format(linkage, pt, pt, self._fa))
         self.emit("entry:")
         if isinstance(body, ExprBool):
             self.emit("  ret i1 {}".format(1 if body.value else 0))
@@ -883,7 +960,7 @@ class CodeGen:
         self.emit("; === API pública de la librería ===")
         self.emit("; callable desde Julia: ccall((:{}_transition, lib), Int8, ...)".format(name))
         self.emit("")
-        self.emit("define i8 @{}_transition({}) {{".format(name, ", ".join(params)))
+        self.emit("define i8 @{}_transition({}){} {{".format(name, ", ".join(params), self._fa))
         self.emit("entry:")
         payload_val = self._load_array_from_ptr("payload", "%payload_ptr", n, pt)
 
@@ -929,7 +1006,8 @@ class CodeGen:
         self.emit("")
 
         # coherence pública: carga prev/next desde punteros y evalúa el predicado
-        self.emit("define i32 @{}_coherence({}* %prev_ptr, {}* %next_ptr) {{".format(name, bt, bt))
+        self.emit("define i32 @{}_coherence({}* %prev_ptr, {}* %next_ptr){} {{".format(
+            name, bt, bt, self._fa))
         self.emit("entry:")
         prev_coh = self._load_array_from_ptr("coh_prev", "%prev_ptr", n, pt)
         next_coh = self._load_array_from_ptr("coh_next", "%next_ptr", n, pt)
@@ -959,7 +1037,7 @@ class CodeGen:
         self.emit("@fmt_v0 = private constant [{} x i8] c\"{}\"".format(sz0, ll0))
         self.emit("@fmt_v1 = private constant [{} x i8] c\"{}\"".format(sz1, ll1))
         self.emit("declare i32 @printf(i8*, ...)")
-        self.emit("define i32 @main() {")
+        self.emit("define i32 @main(){} {{".format(self._fa))
         self.emit("entry:")
         # payload de prueba: todos 0.5
         pvals = ", ".join("{} 5.0e-1".format(bt) for _ in range(n))
@@ -1013,6 +1091,9 @@ class CodeGen:
         self.emit("}")
 
 
-def generate(program: ProgramNode, emit_lib: bool = False, multi_domain: bool = False, target: str = None) -> str:
-    cg = CodeGen(program, multi_domain=multi_domain, target=target)
+def generate(program: ProgramNode, emit_lib: bool = False, multi_domain: bool = False,
+             target: str = None, cpu: str = None, features: str = None,
+             fp_contract: bool = False) -> str:
+    cg = CodeGen(program, multi_domain=multi_domain, target=target,
+                 cpu=cpu, features=features, fp_contract=fp_contract)
     return cg.build(emit_lib=emit_lib)

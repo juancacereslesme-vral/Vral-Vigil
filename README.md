@@ -15,19 +15,29 @@ directly against the disassembled object, not just asserted from source.
 
 ## Installation
 
-Dependencies: Python 3.10+, clang 14+ and LLVM (to compile the emitted
-IR into `.so`/`.o`), optionally `llvm-objdump` for axiom verification.
+Dependencies: Python 3.10+, and clang/LLVM 14+ on the `PATH` to turn the
+emitted IR into `.so`/`.o` (not needed for `--emit-ir`). `llvm-objdump` is
+optional, for axiom verification.
 
 ```bash
-git clone https://github.com/juancacereslesme-vral/Vral-Vigil.git
-cd Vral-Vigil
-pip install -r vigil/requirements.txt
+pip install "vralc[calibrate] @ git+https://github.com/juancacereslesme-vral/Vral-Vigil"
+vralc --help
+vralc-calibrate --help
 ```
 
-Via Docker:
+The compiler itself has no Python dependencies; the `calibrate` extra adds
+numpy and scipy (`robust` also adds scikit-learn for MCD).
+
+**Windows:** the IR (`--emit-ir`) and bare-metal objects
+(`--target thumbv7em-none-eabihf`, `thumbv6m-none-eabi`,
+`riscv32-unknown-none-elf`, …) work with LLVM for Windows. Linking a Linux
+`.so` does not; use WSL, Docker or the hosted API for that.
+
+From a clone, or via Docker:
 ```bash
-docker build -t vral .
-docker run -p 8080:8080 vral
+git clone https://github.com/juancacereslesme-vral/Vral-Vigil.git
+cd Vral-Vigil && pip install -r vigil/requirements.txt
+docker build -t vral . && docker run -p 8080:8080 vral
 ```
 
 ## Minimal usage example
@@ -59,7 +69,8 @@ end
 ```
 
 ```bash
-python3 vralc/src/compiler.py ejemplo.vral --emit-lib
+vralc ejemplo.vral --emit-lib                          # Linux .so + .h
+vralc ejemplo.vral --target thumbv7em-none-eabihf      # Cortex-M4F .o + .h
 ```
 
 Calling from C:
@@ -68,6 +79,24 @@ Calling from C:
 int8_t tempmonitor_transition(float* payload, float* mean, float* inv_cov,
                                float k, float h, float decay, float* state);
 ```
+
+The object exports only the functions declared in the generated header.
+
+### Calibration
+
+`vralc-calibrate` fits the model (mean and inverse covariance with OAS
+shrinkage, or MCD with `--robust`) from a CSV of normal operation, and sets
+the CUSUM threshold `h` for a target time between false alarms:
+
+```bash
+vralc-calibrate normal.csv --tick-period 10 --false-alarm-every 30d -o model.json
+```
+
+With `--tick-period` the default target is one false alarm per week;
+without it, an average run length (ARL0) of 10⁵ ticks. Targets up to 10⁶
+ticks can be calibrated; to space false alarms further, decide on longer
+ticks. The ARL0 is estimated by simulation (block bootstrap and a
+Hotelling T² model) and reported in `diagnostics.cusum`.
 
 ## Running tests
 
@@ -80,28 +109,43 @@ python3 vralc/tests/fuzz_parser.py --manual 500
 ## Reproducing results
 
 ```bash
-python3 vigil/reproduce.py --download
-python3 vigil/experiment/cross_speed_3d.py --data-dir vigil/data
+python3 vigil/reproduce.py --download      # downloads 5 CWRU files (~17 MB), Linux
 ```
+
+`--lib-3d`/`--lib-2d` accept libraries already compiled elsewhere (for
+example on Windows).
 
 ## Validated case study: VIGIL (bearing fault detection)
 
-Evaluated on the CWRU Bearing Data Center benchmark (1797 RPM, 12 kHz):
+Evaluated on the CWRU Bearing Data Center benchmark (1797 RPM, 12 kHz),
+with windows of 1024 samples (85 ms per tick) and the calibrator above.
+The target is one false alarm per ~24 h (ARL0 = 10⁶ ticks, the maximum
+calibratable at 85 ms per tick):
 
-| Domain | Features | FPR (healthy) | IR fault | OR fault | Latency | Footprint |
-|--------|----------|--------------|----------|----------|---------|-----------|
-| 2D | RMS_DE + RMS_FE | 1.72% | tick 0 | tick 0 | 15.5 ns | 40 B |
-| 3D | RMS_DE + RMS_FE + log(κ) | **0.00%** | tick 0 | tick 0 | 19.3 ns | 64 B |
+| Domain | Features | False alarms, 58 normal test ticks | IR 0.007″ | IR 0.021″ | OR 0.007″ | Ball 0.007″ |
+|--------|----------|-------------------------------------|-----------|-----------|-----------|-------------|
+| 2D | RMS_DE + RMS_FE | 0 | tick 0 | tick 0 | tick 0 | tick 0 |
+| 3D | RMS_DE + RMS_FE + log(κ) | 0 | tick 0 | tick 0 | tick 0 | tick 0 |
 
-Measured on AMD EPYC 7B13 (Google Cloud). Window size W=1024 samples at
-12 kHz (~85 ms/tick). A negative result shows the calibrated model does
-not generalize across operating speeds — evaluating a model calibrated
-at 1797 RPM against 1772/1730 RPM data raises the false positive rate to
-4-7%, motivating one calibration per operating regime.
+"Tick 0" means the alarm fires on the first window of each fault
+recording. Two caveats:
+
+- **Simulated rate.** The false-alarm rate comes from the calibrated,
+  simulated ARL0. The 58 normal test ticks (~5 s) can only catch a gross
+  error; confirming one false alarm per day needs long healthy recordings,
+  which CWRU does not have.
+- **Across speeds.** A model calibrated at 1797 RPM does not generalize to
+  other speeds. Evaluating it on 1772/1730 RPM data raised the false
+  positive rate to 4-7%, which motivates one calibration per operating
+  regime. That result was measured with the earlier calibration rule and
+  has not been re-run yet.
+
+Kernel speed is in [`docs/BENCHMARK.md`](docs/BENCHMARK.md). With
+`--fp-contract` it matches hand-written C; in the default strict-IEEE mode
+it is 1.13× (a few ns per tick on x86-64).
 
 See [`vigil/`](vigil/) and the technical report
-([`vigil/paper/paper.tex`](vigil/paper/paper.tex)) for full detail,
-including the cross-speed negative result.
+([`whitepaper.md`](whitepaper.md)) for detail.
 
 ## Axiom verification
 
@@ -110,8 +154,8 @@ VRAL compiles to code that is verified — not just asserted — to satisfy:
 | Axiom | Guarantee |
 |-------|-----------|
 | **A1 — no dynamic allocation** | No `malloc`, no `free`, no heap. All state is caller-owned and fixed-size. |
-| **A2 — no syscalls** | The compiled kernel calls only pure LLVM intrinsics (`llvm.sqrt`, `llvm.maxnum`, etc.). No libc, no OS. |
-| **A3 — branchless / O(1) (hard-float only)** | All conditionals compile to `fcmp + select`. No data-dependent `br` instructions on hard-float targets. Softfloat targets are O(1) but not constant-time. |
+| **A2 — no libc, libm or syscalls** | The object has no unresolved symbols, except compiler-rt soft-float routines on targets without an FPU. |
+| **A3 — branchless / O(1) (hard-float only)** | No data-dependent branches in the transition on hard-float targets. Softfloat targets are O(1) but not constant-time. |
 | **A4 — caller-owned state** | Detection state (e.g. the CUSUM accumulator) is passed by the caller as a pointer; the kernel does not allocate or retain it internally. |
 
 See [`docs/AXIOMS.md`](docs/AXIOMS.md) and run
@@ -121,13 +165,14 @@ See [`docs/AXIOMS.md`](docs/AXIOMS.md) and run
 
 | Document | Description |
 |----------|-------------|
-| [`whitepaper.md`](whitepaper.md) | Full technical whitepaper — language design, guarantees, VIGIL CWRU results |
-| [`GRAMMAR.md`](vralc/GRAMMAR.md) | Formal EBNF grammar of the VRAL language |
-| [`ABI.md`](ABI.md) | Generated `.so` ABI contract |
+| [`whitepaper.md`](whitepaper.md) | Technical report — language design, guarantees, VIGIL CWRU results |
+| [`GRAMMAR.md`](vralc/GRAMMAR.md) | EBNF grammar of the VRAL language |
+| [`ABI.md`](ABI.md) | Generated library ABI contract |
 | [`docs/AXIOMS.md`](docs/AXIOMS.md) | Axioms and how they're verified |
+| [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | VRAL vs hand-written C vs Rust, same LLVM |
 | [`docs/API.md`](docs/API.md) | Compilation-as-a-Service API reference |
 | [`architecture/no-syscalls.md`](architecture/no-syscalls.md) | Architectural rationale for the no-syscalls constraint |
-| [`examples/`](examples/) | Example `.vral` specs (server health, aircraft, wind turbine, F1 powertrain, rocket engine) |
+| [`examples/`](examples/) | Example specs. `motor_health` is the validated VIGIL CWRU domain; `server_health` and `server_temp` are templates without published evaluation; `examples/untested/` (aircraft, wind turbine, F1, rocket engine) compile but have not been calibrated |
 
 ## Try it — Compiler as a Service
 

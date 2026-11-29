@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- **Resultados CWRU repetidos con el calibrador nuevo.** `vigil/reproduce.py`
+  tenía su propia regla de umbral (k = media/2, h = p99.9 del held-out),
+  con un ARL0 real de ~60 ticks. Ahora usa el calibrador de `vralc`:
+  ARL0 = 10⁶ ticks, una falsa alarma cada ~24 h con ticks de 85 ms. Con
+  los kernels compilados:
+  - 2D y 3D sin falsas alarmas en los 58 ticks normales de prueba (antes,
+    el 2D daba 1/58);
+  - alarma en la primera ventana para los cuatro fallos (antes, Ball 0.007″
+    en el tick 2 en 3D).
+
+  Nuevo `vigil/experiment/resultados_reproduce.txt`; los resultados de
+  julio quedan como históricos (`vigil/experiment/README.md`). El
+  experimento de velocidades cruzadas no se ha repetido. `reproduce.py`
+  acepta `--lib-3d`/`--lib-2d` (librerías ya compiladas) y `--out`; ya no
+  mide latencia por ctypes, que medía la llamada desde Python y no el
+  kernel.
+- **Checksum de `ir021_1797.mat`.** El `109.mat` que sirve hoy CWRU no
+  coincide con el SHA-256 registrado en julio (238 ventanas frente a 119);
+  su contenido es el registro esperado. `vigil/checksums.txt` actualizado.
+- **Afirmaciones corregidas en la web, el README, `paper.md`,
+  `whitepaper.md` y `paper.tex`:**
+  - `coherence` no es un "axioma verificado en compilación para todo
+    payload", sino una comprobación entre payloads consecutivos que se
+    ejecuta en cada tick;
+  - el rendimiento ya no dice "1.30–1.57×" ni "LTO sin medir": ahora remite
+    a `docs/BENCHMARK.md`;
+  - los resultados CWRU, el método de calibración y los porcentajes de
+    reparto (eran 120/60/58 ticks, no 60/25/15 %) están actualizados;
+  - CWRU se presenta como banco de laboratorio, no como "datos
+    industriales reales";
+  - `server_health`/`server_temp` pasan de "validados" a plantillas, porque
+    no hay evaluación publicada;
+  - el informe técnico de la web, antes "Coming soon", enlaza a
+    `whitepaper.md`.
+
+  El PDF de `paper.tex` sigue sin recompilar.
 - **Calibración: objetivo de falsas alarmas en tiempo.** El ARL0 se fijaba
   en ticks (1e5 por defecto), y con los ticks de 85 ms de CWRU eso es una
   falsa alarma cada ~2,4 h por máquina: unas 10 al día. Ahora, con

@@ -6,7 +6,7 @@
 
 ## Abstract
 
-We present VRAL (Verified Runtime Anomaly Language), a domain-specific language for writing anomaly detection kernels that compile to native shared libraries with four structural guarantees: no heap allocation, no system calls, deterministic output, and branchless execution. These properties are enforced by the compiler's verifier pass — they cannot be violated by the domain author. VRAL targets embedded systems and safety-critical applications where ML frameworks are unusable due to allocation, latency, or auditability requirements. We describe the language design, compiler architecture, and calibration pipeline, then validate the approach with VIGIL CWRU, a bearing fault detector that achieves 0.00% false positive rate and 19.3 ns/tick latency on real industrial data from the Case Western Reserve University Bearing Dataset.
+We present VRAL (Verified Runtime Anomaly Language), a domain-specific language for writing anomaly detection kernels that compile to native shared libraries with four structural guarantees: no heap allocation, no system calls, deterministic output, and branchless execution. These properties are enforced by the compiler's verifier pass — they cannot be violated by the domain author. VRAL targets embedded systems and safety-critical applications where ML frameworks are unusable due to allocation, latency, or auditability requirements. We describe the language design, compiler architecture, and calibration pipeline, then validate the approach with VIGIL CWRU, a bearing fault detector on the public Case Western Reserve University (CWRU) bearing dataset, a laboratory test rig. Calibrated for one false alarm per ~24 h, it raises no alarm on held-out normal data and alarms on the first window for all four fault types tested; the compiled kernel runs in a few nanoseconds per tick.
 
 ---
 
@@ -22,8 +22,8 @@ This paper makes the following contributions:
 
 1. **Language design** — a minimal DSL that captures CUSUM-Mahalanobis anomaly detection with four compiler-enforced axioms (§3).
 2. **Compiler architecture** — a Python front-end that emits LLVM IR and links native `.so` files via Clang (§4).
-3. **Calibration pipeline** — a statistical workflow (OAS covariance estimation + bootstrap CUSUM threshold) that maps raw CSV sensor data to model parameters (§5).
-4. **Empirical validation** — VIGIL CWRU, a bearing fault detector achieving 0.00% FPR and 19.3 ns/tick on the CWRU Bearing Dataset (§6).
+3. **Calibration pipeline** — a statistical workflow (OAS covariance estimation + a CUSUM threshold set for a target time between false alarms, by simulation) that maps raw CSV sensor data to model parameters (§5).
+4. **Empirical validation** — VIGIL CWRU, a bearing fault detector on the CWRU Bearing Dataset: calibrated for one false alarm per ~24 h, it detects all four tested fault types on the first window (§6).
 5. **Compiler as a Service** — a hosted compilation endpoint that accepts a `.vral` spec and returns a compiled binary for multiple target architectures (§7).
 
 ---
@@ -174,7 +174,9 @@ We use the Oracle Approximating Shrinkage (OAS) estimator [Chen et al., 2010] in
 
 ### 5.2 CUSUM threshold calibration
 
-Given the calibrated $(\boldsymbol{\mu}, \mathbf{\Sigma}^{-1})$, we compute Mahalanobis scores on a held-out split of normal-class data and run the CUSUM accumulator. The slack parameter $k$ is set to half the mean score (a standard heuristic). The threshold $h$ is chosen as the 99.9th percentile of the held-out CUSUM trajectory, estimated via bootstrap to produce a 95% confidence interval. The reported $h$ is the upper bound of the confidence interval, providing a conservative threshold that controls false positives.
+Given the calibrated $(\boldsymbol{\mu}, \mathbf{\Sigma}^{-1})$, we compute Mahalanobis scores on a held-out split of normal-class data. The slack is $k = \mu_0 + 0.5\,\sigma_0$ of the in-control score, so the accumulator drifts down in normal operation. The threshold $h$ is the smallest value whose simulated in-control average run length (ARL0) reaches a target, under two models of the in-control score: a block bootstrap of the held-out scores and a Hotelling $T^2$ model that includes the error of estimating $\boldsymbol{\mu}$ and $\mathbf{\Sigma}$; the larger $h$ is kept. Given the tick period, the target is stated as a time between false alarms (one per week by default). At most $10^6$ ticks can be calibrated: beyond that the simulation sees too few alarms to set $h$ reliably.
+
+An earlier version of this pipeline set $k$ to half the mean score and $h$ to the 99.9th percentile of the held-out CUSUM trajectory. With $k$ below the in-control mean, the accumulator drifted upwards, and the resulting ARL0 was of the order of the held-out length (about 60 ticks, one false alarm every few seconds at 85 ms per tick). The results below use the current rule.
 
 ### 5.3 Normality diagnostic
 
@@ -203,30 +205,36 @@ For the 3D domain, we add:
 
 ### 6.3 Calibration
 
-We use 60% of the normal-class data for covariance estimation and 25% for CUSUM threshold calibration (bootstrap, 1000 resamples), holding out the remaining 15% for FPR evaluation. OAS shrinkage coefficient: $\rho = 0.017$ (3D), $\rho = 0.106$ (2D).
+The 1797 RPM normal recording yields 238 windows. We use the first 120 for covariance estimation, the next 60 to calibrate the CUSUM threshold, and the remaining 58 as a normal test set. The target is one false alarm per week; at 85 ms per tick that is $7.1 \times 10^6$ ticks, beyond what can be calibrated, so the calibrator uses its maximum, ARL0 $= 10^6$ ticks (one false alarm per ~24 h). OAS shrinkage coefficient: $\rho = 0.017$ (3D), $\rho = 0.106$ (2D).
 
 **2D calibrated parameters (1797 RPM):**
 - mean = [0.072861, 0.083779]
-- k = 0.7103, h = 33.96 [95% CI: 33.03, 33.97], decay = 0.99
+- k = 1.7914, h = 6.5342, decay = 0.99
 
 **3D calibrated parameters (1797 RPM):**
 - mean = [0.072861, 0.083779, 1.014880]
-- k = 0.5908, h = 26.79 [95% CI: 26.50, 26.80], decay = 0.99
+- k = 1.9745, h = 9.6256, decay = 0.99
+
+In both domains the Hotelling model sets $h$ (simulated ARL0 $\approx 10^6$, relative error ±35%); under the block bootstrap no alarm occurs in the simulation.
 
 ### 6.4 Results
 
-| Domain | FPR (healthy, 58 windows) | IR 0.007" | IR 0.021" | OR 0.007" | Ball 0.007" |
-|--------|--------------------------|-----------|-----------|-----------|-------------|
-| 2D | 1.72% (1/58) | alarm tick 0 | alarm tick 0 | alarm tick 0 | alarm tick 1 |
-| 3D | **0.00%** (0/58) | alarm tick 0 | alarm tick 0 | alarm tick 0 | alarm tick 2 |
+Results with the compiled kernels (`vigil/reproduce.py`):
 
-Both domains pass the pre-registered acceptance gates: FPR < 5%, IR/OR alarm $\leq$ 30 ticks.
+| Domain | False alarms (58 normal windows) | IR 0.007" | IR 0.021" | OR 0.007" | Ball 0.007" |
+|--------|----------------------------------|-----------|-----------|-----------|-------------|
+| 2D | 0 | alarm tick 0 | alarm tick 0 | alarm tick 0 | alarm tick 0 |
+| 3D | 0 | alarm tick 0 | alarm tick 0 | alarm tick 0 | alarm tick 0 |
 
-The 3D domain eliminates the single false positive present in the 2D domain at no cost to fault detection speed. The log-kurtosis feature adds discriminative power for impulsive faults while remaining computationally negligible (one log call per window, performed in the orchestrator before the tick).
+Both domains pass the pre-registered acceptance gates (FPR < 5%, IR/OR alarm $\leq$ 30 ticks). The 58 normal windows (about 5 s) can only reveal a gross error. The false-alarm rate of one per ~24 h is a simulated figure, and confirming it needs long healthy recordings, which CWRU does not have.
+
+With the earlier threshold rule, the 2D domain raised one false alarm in the 58 normal windows and the 3D domain detected the ball fault at tick 2. With the current rule, both domains are silent on normal data and alarm on the first window for all four faults. Alarm at tick 0 means the fault signature lies far outside the normal distribution: this is a smoke test, not a degradation study.
+
+The file for the 0.021" inner-race fault (`109.mat`) currently served by CWRU has a different SHA-256 from the one recorded in July 2026. Its content is the expected recording (`X109_DE_time`, `X109_FE_time`, 243,938 samples at 1797 RPM), and the results above use it.
 
 ### 6.5 Cross-speed robustness
 
-The model is calibrated at 1797 RPM and evaluated at out-of-distribution speeds:
+The model is calibrated at 1797 RPM and evaluated at out-of-distribution speeds. These figures were measured with the earlier threshold rule (§5.2) and have not been re-run yet:
 
 | Speed | 2D FPR | 3D FPR | Gate (<5%) |
 |-------|--------|--------|-----------|
@@ -238,14 +246,9 @@ The detector is speed-specific by design. A different RPM regime shifts the RMS 
 
 ### 6.6 Runtime performance
 
-Benchmarked using a C harness that calls the compiled `.so` in a tight loop (10⁷ iterations, `clock_gettime(CLOCK_MONOTONIC)`, median of 5 runs):
+`docs/BENCHMARK.md` compares the 2D kernel with hand-written C and with Rust, all compiled with LLVM 23, called as a shared library, statically linked, and inlined by cross-language LTO. On a dedicated Intel Xeon 8280 and a shared AMD EPYC 7763, the default strict-IEEE kernel is 1.12–1.27× the C time. With `--fp-contract`, which lets LLVM fuse multiply-adds as clang does for C, it matches C (1.00×, 1.05–1.09× under LTO). In absolute terms that is 2.4–7 ns per tick.
 
-| Domain | Platform | Latency |
-|--------|----------|---------|
-| 2D (40 B model) | AMD EPYC 7B13, Google Cloud | 15.5 ns/tick |
-| 3D (64 B model) | AMD EPYC 7B13, Google Cloud | 19.3 ns/tick |
-
-At 12 kHz sampling and W=1024, one tick corresponds to 85 ms of sensor data. The 19.3 ns kernel latency is five orders of magnitude below the tick period, leaving the orchestrator free to perform I/O, logging, and alerting without timing pressure.
+At 12 kHz sampling and W=1024, one tick corresponds to 85 ms of sensor data, seven orders of magnitude above the kernel time. The orchestrator is free to perform I/O, logging and alerting without timing pressure.
 
 ---
 
@@ -255,7 +258,7 @@ We operate a public VRAL compilation service at [https://vral-vigil.onrender.com
 
 **`POST /v1/compile`** — accepts a `.vral` file and a target triple, returns a ZIP containing the compiled `.so`, the generated `.h`, and a build log. Supported targets: `x86_64-pc-linux-gnu`, `aarch64-linux-gnu`, `thumbv7em-none-eabihf`, `thumbv7em-none-eabi`.
 
-**`POST /v1/calibrate`** — accepts a CSV file of normal-class sensor readings and domain metadata, returns a JSON object with the calibrated model parameters, diagnostics (OAS $\rho$, Shapiro-Wilk per feature, bootstrap FPR estimate), and a ready-to-paste C snippet.
+**`POST /v1/calibrate`** — accepts a CSV file of normal-class sensor readings and domain metadata, returns a JSON object with the calibrated model parameters, diagnostics (OAS $\rho$, Shapiro-Wilk per feature, simulated ARL0 and false alarms per day), and a ready-to-paste C snippet.
 
 The service architecture is a FastAPI application backed by the VRAL Python compiler. All compilation runs in a thread-pool executor (non-blocking) with a process-level lock on stdout/stderr capture. The Docker image is `python:3.11-slim` + Clang, running as a non-root user, deployed on Render. Compilation jobs are stateless and horizontally scalable.
 
@@ -290,7 +293,7 @@ The no-syscall constraint shifts all I/O to an external orchestrator. The orches
 
 **Speed-specificity.** The Mahalanobis-CUSUM model captures a specific operating point. Multi-regime operation requires one calibrated model instance per regime, with an orchestrator-level regime classifier. VRAL's 64-byte-per-instance footprint makes this practical but adds orchestrator complexity.
 
-**Normality assumption.** The chi-squared interpretation of Mahalanobis distance assumes multivariate normal features. The log-kurtosis transformation improves normality for impulsive features but does not guarantee it. Non-normal features inflate the theoretical FPR bound; the bootstrap procedure compensates empirically but does not provide a formal guarantee.
+**Normality assumption.** The chi-squared interpretation of Mahalanobis distance assumes multivariate normal features. The log-kurtosis transformation improves normality for impulsive features but does not guarantee it. Non-normal features inflate the theoretical FPR bound; the block-bootstrap model of the threshold calibration compensates empirically but does not provide a formal guarantee.
 
 **Intrinsic extensibility.** Adding a new builtin currently requires editing the compiler source. A certified intrinsic registry (a data-driven table with aridity, type rules, LLVM emission, and reference implementation for differential testing) would allow domain authors to propose new primitives without modifying the compiler core. This is the primary open design gap.
 
@@ -302,7 +305,7 @@ ONNX Runtime Micro targets similar embedded deployment scenarios. ORT-micro supp
 
 ## 9. Conclusion
 
-We presented VRAL, a domain-specific language for verified anomaly detection kernels. The language enforces four structural guarantees (no heap, no syscalls, deterministic output, branchless execution) through a verifier pass that makes violations structurally impossible. The calibration pipeline provides a one-command workflow from raw sensor CSV to deployable model parameters. The VIGIL CWRU case study demonstrates 0.00% false positive rate, fault detection at tick 0 for all tested fault types, and 19.3 ns/tick latency on production cloud hardware.
+We presented VRAL, a domain-specific language for verified anomaly detection kernels. The language enforces four structural guarantees (no heap, no syscalls, deterministic output, branchless execution) through a verifier pass that makes violations structurally impossible. The calibration pipeline provides a one-command workflow from raw sensor CSV to deployable model parameters. The VIGIL CWRU case study, calibrated for one false alarm per ~24 h, detects all tested fault types on the first window, and the compiled kernel runs in a few nanoseconds per tick.
 
 VRAL is available as a hosted compiler service. The domain specification for a complete bearing fault detector is 39 lines. The compiled kernel footprint is 64 bytes per instance.
 

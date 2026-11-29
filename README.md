@@ -140,6 +140,72 @@ recording. Two caveats:
   regime. That result was measured with the earlier calibration rule and
   has not been re-run yet.
 
+### Run-to-failure check: NASA IMS (pre-registered, failed)
+
+On the NASA IMS run-to-failure bearings, the protocol was published before
+the data was downloaded
+([`vigil/experiment/PREREGISTRO_IMS.md`](vigil/experiment/PREREGISTRO_IMS.md)).
+It used a 24 h baseline and a target of one false alarm per 30 days.
+
+- **Detection.** The detector warned **72 h before the end** on the one
+  clean failure (test 2), comparable to a mean + 3σ RMS threshold (78 h)
+  and earlier than Isolation Forest (56 h).
+- **False alarms.** The pre-registered criterion **failed**: 6094 per-tick
+  alarms on healthy bearings against ~7 expected. Mean + 3σ and Hotelling
+  T² failed as badly or worse.
+- **Cause.** The healthy signal drifts over weeks, and test 1 has
+  multi-day recording stops after which every bearing shifts at once. The
+  CUSUM's in-control assumption does not hold beyond the 24 h baseline.
+- **Exploratory, not confirmatory.** Counted as latched episodes, the
+  alarms drop to 14 (~1 every 15 days per bearing). Removing the
+  common-mode (each bearing minus the median of its shaft) turns a drift
+  alarm in test 3 into a plausible detection 54 h before failure.
+
+Details:
+[`vigil/experiment/resultados_ims.md`](vigil/experiment/resultados_ims.md).
+
+### Corrected method on new data: FEMTO and XJTU-SY (pre-registered, failed)
+
+The fixes were designed on IMS: a supervision layer with per-segment
+baselines, re-baselining after stops, latched alarms, a slowly adapting
+baseline and shaft common-mode rejection. They were then frozen and
+pre-registered
+([`PREREGISTRO_RTF_V2.md`](vigil/experiment/PREREGISTRO_RTF_V2.md)), and
+tested on two run-to-failure datasets that had not been downloaded yet.
+
+On the 23 evaluable runs, the Mahalanobis + CUSUM detector **detected 35%
+of failures with false alarms in 83% of runs**. A plain mean + 3σ band on
+RMS detected 70%, with false alarms in 61%. Per the rule fixed in advance,
+**we no longer claim that VRAL's built-in detector is effective**.
+
+What remains demonstrated is the compiler:
+
+- **Identical behaviour across targets:** the same verdicts on x86-64 and
+  Cortex-M4F.
+- **Small, branch-free kernels.**
+- **The band logic that did work compiles in VRAL as it is** and
+  reproduces the Python implementation exactly on all 32 runs.
+
+Details:
+[`vigil/experiment/resultados_rtf_v2.md`](vigil/experiment/resultados_rtf_v2.md).
+
+A post-hoc analysis
+([`analisis_fallos_v2.md`](vigil/experiment/analisis_fallos_v2.md)) finds
+the cause and what to test next:
+
+- **Cause.** The threshold is set in standard deviations of a
+  minutes-long baseline, and healthy run-in shifts the level by about that
+  much.
+- **Best variant.** A physical threshold (alarm when RMS doubles its
+  baseline, +6 dB) caught 21 of 23 failures, with false alarms in 6 of 23
+  runs. It already compiles with `band_4d.vral`.
+
+This is exploratory. It is not a claim until a pre-registered test on
+unseen data confirms it.
+
+The same kernel, compiled for Cortex-M4F, reproduces every verdict in
+QEMU ([`examples/firmware/qemu_cortex_m4/`](examples/firmware/qemu_cortex_m4/)).
+
 Kernel speed is in [`docs/BENCHMARK.md`](docs/BENCHMARK.md). With
 `--fp-contract` it matches hand-written C; in the default strict-IEEE mode
 it is 1.13× (a few ns per tick on x86-64).

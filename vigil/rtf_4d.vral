@@ -1,0 +1,29 @@
+// rtf_4d.vral — Mahalanobis + CUSUM leaky sobre 4 variables por rodamiento
+//
+// Para bancos con dos acelerómetros por rodamiento (FEMTO/PRONOSTIA,
+// XJTU-SY): [RMS_h, log(curtosis)_h, RMS_v, log(curtosis)_v]. Mismo modelo
+// que motor_health_cwru.vral; solo cambia la dimensión del payload.
+
+domain RunToFailure4D
+    verdicts NORMAL ALERTA
+    payload Float32[4]
+    model Baseline
+        mean    Float32[4]
+        inv_cov Float32[4,4]
+        k       Float32
+        h       Float32
+        decay   Float32
+    end
+    state Cusum
+        s Float32
+    end
+    transition c
+        score   = mahalanobis(c.payload, model.mean, model.inv_cov)
+        state.s := max(0.0, model.decay * state.s + score - model.k)
+        state.s > model.h -> ALERTA
+        else -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end

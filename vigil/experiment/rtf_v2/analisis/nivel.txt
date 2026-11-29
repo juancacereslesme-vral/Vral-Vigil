@@ -1,0 +1,20 @@
+femto: 16 ensayos con media vida > 2 referencias
+  σ(sana tras ref)/σ(ref), mediana 1.21 [0.37–9.47]
+  desplazamiento de la media en σ de la ref (máx. por canal), mediana 2.3
+  coeficiente de variación del RMS en la ref, mediana 8.0%
+  diferencia entre las dos mitades de la ref en σ, mediana 1.1; < 1.5σ en 12/16
+  VRAL: 14 episodios de falsa alarma, 0.039 esperados (362x)
+  B1: 15 episodios de falsa alarma, 0.039 esperados (388x)
+  ratio2 FA FEMTO-Bearing1_1: primera al 46% de la vida; > 2x en el 0.6% de la 1.ª mitad; máx. 5.0x
+  ratio2 FA FEMTO-Bearing1_2: primera al 17% de la vida; > 2x en el 4.8% de la 1.ª mitad; máx. 2.9x
+  ratio2 FA FEMTO-Bearing2_1: primera al 17% de la vida; > 2x en el 96.1% de la 1.ª mitad; máx. 3.5x
+  ratio2 FA FEMTO-Bearing2_2: primera al 29% de la vida; > 2x en el 66.5% de la 1.ª mitad; máx. 3.9x
+  ratio2 FA FEMTO-Bearing2_3: primera al 13% de la vida; > 2x en el 13.7% de la 1.ª mitad; máx. 5.7x
+  ratio2 FA FEMTO-Bearing3_2: primera al 9% de la vida; > 2x en el 0.1% de la 1.ª mitad; máx. 2.3x
+xjtu: 7 ensayos con media vida > 2 referencias
+  σ(sana tras ref)/σ(ref), mediana 0.79 [0.45–1.26]
+  desplazamiento de la media en σ de la ref (máx. por canal), mediana 1.9
+  coeficiente de variación del RMS en la ref, mediana 4.5%
+  diferencia entre las dos mitades de la ref en σ, mediana 1.4; < 1.5σ en 4/7
+  VRAL: 6 episodios de falsa alarma, 0.073 esperados (83x)
+  B1: 7 episodios de falsa alarma, 0.073 esperados (96x)

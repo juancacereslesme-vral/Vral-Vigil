@@ -1,0 +1,182 @@
+[
+ {
+  "run": "XJTU-Bearing1_2",
+  "life_h": 2.6666666666666665,
+  "ref_min": 144.0,
+  "evaluable": false,
+  "k": 5.024097980315149,
+  "h": 46.97179842233203,
+  "episodes": 1,
+  "first_episode_frac": 0.9875,
+  "score_ratio_pre_alarm": null,
+  "z_at_alarm": [
+   3.33,
+   -0.01,
+   4.4,
+   -2.56
+  ],
+  "kurtosis_share": 0.15687991534955353
+ },
+ {
+  "run": "XJTU-Bearing1_3",
+  "life_h": 2.6166666666666667,
+  "ref_min": 144.0,
+  "evaluable": false,
+  "k": 53.60972878646673,
+  "h": 768.4847987920132,
+  "episodes": 1,
+  "first_episode_frac": 0.9617834394904459,
+  "score_ratio_pre_alarm": null,
+  "z_at_alarm": [
+   79.06,
+   7.06,
+   92.18,
+   -5.04
+  ],
+  "kurtosis_share": -0.03713236924900423
+ },
+ {
+  "run": "XJTU-Bearing2_1",
+  "life_h": 8.166666666666666,
+  "ref_min": 144.0,
+  "evaluable": true,
+  "k": 2.7069723304264914,
+  "h": 4.18190469126228,
+  "episodes": 1,
+  "first_episode_frac": 0.4489795918367347,
+  "score_ratio_pre_alarm": 1.1258536396948093,
+  "z_at_alarm": [
+   -2.27,
+   -0.02,
+   -1.59,
+   0.2
+  ],
+  "kurtosis_share": 0.2881581138552889
+ },
+ {
+  "run": "XJTU-Bearing2_2",
+  "life_h": 2.6666666666666665,
+  "ref_min": 144.0,
+  "evaluable": false,
+  "k": 14.849046564475143,
+  "h": 48.66193955044105,
+  "episodes": 1,
+  "first_episode_frac": 0.95625,
+  "score_ratio_pre_alarm": null,
+  "z_at_alarm": [
+   13.34,
+   -1.15,
+   9.95,
+   -3.67
+  ],
+  "kurtosis_share": 0.030866439140579644
+ },
+ {
+  "run": "XJTU-Bearing2_3",
+  "life_h": 8.866666666666667,
+  "ref_min": 144.0,
+  "evaluable": true,
+  "k": 10.859894913549054,
+  "h": 218.33157665275644,
+  "episodes": 1,
+  "first_episode_frac": 0.3157894736842105,
+  "score_ratio_pre_alarm": 2.958899357658213,
+  "z_at_alarm": [
+   4.3,
+   19.17,
+   6.53,
+   7.24
+  ],
+  "kurtosis_share": 0.9011400704328622
+ },
+ {
+  "run": "XJTU-Bearing2_5",
+  "life_h": 5.633333333333334,
+  "ref_min": 144.0,
+  "evaluable": true,
+  "k": 6.650757265710173,
+  "h": 98.23356785847487,
+  "episodes": 1,
+  "first_episode_frac": 0.46745562130177515,
+  "score_ratio_pre_alarm": 3.0171618634022392,
+  "z_at_alarm": [
+   6.82,
+   -2.84,
+   3.45,
+   -6.59
+  ],
+  "kurtosis_share": 0.22745191167573858
+ },
+ {
+  "run": "XJTU-Bearing3_1",
+  "life_h": 42.28333333333333,
+  "ref_min": 144.0,
+  "evaluable": true,
+  "k": 3.2531814979918248,
+  "h": 22.345780746236393,
+  "episodes": 1,
+  "first_episode_frac": 0.9223492313756405,
+  "score_ratio_pre_alarm": 0.898437502086015,
+  "z_at_alarm": [
+   0.83,
+   0.12,
+   1.76,
+   1.61
+  ],
+  "kurtosis_share": 0.3702801780399217
+ },
+ {
+  "run": "XJTU-Bearing3_2",
+  "life_h": 41.583333333333336,
+  "ref_min": 144.0,
+  "evaluable": true,
+  "k": 3.8019952904778944,
+  "h": 9.669873732605296,
+  "episodes": 1,
+  "first_episode_frac": 0.061322645290581165,
+  "score_ratio_pre_alarm": 1.1912781157321162,
+  "z_at_alarm": [
+   0.9,
+   -0.78,
+   -0.85,
+   -1.87
+  ],
+  "kurtosis_share": 0.2368505710575105
+ },
+ {
+  "run": "XJTU-Bearing3_3",
+  "life_h": 6.166666666666667,
+  "ref_min": 144.0,
+  "evaluable": true,
+  "k": 2.778962978113834,
+  "h": 7.8152158036426265,
+  "episodes": 1,
+  "first_episode_frac": 0.45675675675675675,
+  "score_ratio_pre_alarm": 1.2828724955318274,
+  "z_at_alarm": [
+   -2.46,
+   -0.35,
+   -2.56,
+   -0.43
+  ],
+  "kurtosis_share": 0.1545590785140526
+ },
+ {
+  "run": "XJTU-Bearing3_4",
+  "life_h": 25.233333333333334,
+  "ref_min": 144.0,
+  "evaluable": true,
+  "k": 2.6149043359239625,
+  "h": 9.07256012518425,
+  "episodes": 1,
+  "first_episode_frac": 0.11492734478203434,
+  "score_ratio_pre_alarm": 1.248237351899518,
+  "z_at_alarm": [
+   -2.79,
+   -1.86,
+   0.28,
+   0.11
+  ],
+  "kurtosis_share": 0.15503159119971915
+ }
+]

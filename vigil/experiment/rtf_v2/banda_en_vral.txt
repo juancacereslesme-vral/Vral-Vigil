@@ -1,0 +1,2 @@
+femto: 17 ensayos idénticos, 0 con diferencias (banda en Python frente a banda compilada por VRAL)
+xjtu: 15 ensayos idénticos, 0 con diferencias (banda en Python frente a banda compilada por VRAL)

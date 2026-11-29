@@ -1,0 +1,8 @@
+== FEMTO (17 runs) ==
+no evaluables (referencia más larga que media vida): FEMTO-Bearing2_7
+método                 detectados  antelación~    runs con FA     episodios FA  FA/día-rodamiento
+VRAL                      7/16           0.5 h       13/16                  14             12.057
+B1 media+3σ RMS          12/16           0.6 h       10/16                  15             12.919
+B2 T² Hotelling           3/16           1.8 h       15/16                  22             18.947
+B3 Isolation Forest       8/16           0.9 h       11/16                  17             14.641
+(antelación~ = mediana de horas entre la primera alarma en la segunda mitad de vida y el final)

@@ -1,0 +1,38 @@
+
+=== Variante P ===
+  E1-R3 (pista interior)  VRAL                   1a alarma   170.6 h  antelación   657.0 h
+  E1-R3 (pista interior)  B1 media+3σ RMS        1a alarma   170.6 h  antelación   657.0 h
+  E1-R3 (pista interior)  B3 Isolation Forest    1a alarma   208.1 h  antelación   619.5 h
+  E1-R4 (elemento rodante) VRAL                   1a alarma   204.9 h  antelación   622.7 h
+  E1-R4 (elemento rodante) B1 media+3σ RMS        1a alarma   219.9 h  antelación   607.6 h
+  E1-R4 (elemento rodante) B3 Isolation Forest    1a alarma   714.5 h  antelación   113.1 h
+  E2-R1 (pista exterior)  VRAL                   1a alarma    91.5 h  antelación    72.3 h
+  E2-R1 (pista exterior)  B1 media+3σ RMS        1a alarma    85.3 h  antelación    78.5 h
+  E2-R1 (pista exterior)  B3 Isolation Forest    1a alarma   107.8 h  antelación    56.0 h
+  E3-R3 (pista exterior)  VRAL                   1a alarma    43.8 h  antelación  1029.5 h
+  E3-R3 (pista exterior)  B1 media+3σ RMS        1a alarma   760.1 h  antelación   313.2 h
+  E3-R3 (pista exterior)  B3 Isolation Forest    1a alarma  1048.4 h  antelación    24.8 h
+  sanos VRAL                    6094 alarmas ( 29.96/día)   14 episodios (0.069/día)
+  sanos B1 media+3σ RMS         5251 alarmas ( 25.82/día)   24 episodios (0.118/día)
+  sanos B2 T² Hotelling        17150 alarmas ( 84.33/día)   20 episodios (0.098/día)
+  sanos B3 Isolation Forest      136 alarmas (  0.67/día)    9 episodios (0.044/día)
+  esperadas con el objetivo (1 cada 30 días): 6.8
+
+=== Variante CM ===
+  E1-R3 (pista interior)  VRAL                   1a alarma   171.7 h  antelación   655.8 h
+  E1-R3 (pista interior)  B1 media+3σ RMS        1a alarma   170.6 h  antelación   657.0 h
+  E1-R3 (pista interior)  B3 Isolation Forest    1a alarma   171.6 h  antelación   656.0 h
+  E1-R4 (elemento rodante) VRAL                   1a alarma   205.1 h  antelación   622.5 h
+  E1-R4 (elemento rodante) B1 media+3σ RMS        1a alarma   679.7 h  antelación   147.9 h
+  E1-R4 (elemento rodante) B3 Isolation Forest    1a alarma       - h  antelación       - h
+  E2-R1 (pista exterior)  VRAL                   1a alarma    90.0 h  antelación    73.8 h
+  E2-R1 (pista exterior)  B1 media+3σ RMS        1a alarma    75.8 h  antelación    88.0 h
+  E2-R1 (pista exterior)  B3 Isolation Forest    1a alarma    89.2 h  antelación    74.7 h
+  E3-R3 (pista exterior)  VRAL                   1a alarma  1018.9 h  antelación    54.3 h
+  E3-R3 (pista exterior)  B1 media+3σ RMS        1a alarma    39.4 h  antelación  1033.8 h
+  E3-R3 (pista exterior)  B3 Isolation Forest    1a alarma    50.4 h  antelación  1022.8 h
+  sanos VRAL                    2768 alarmas ( 13.61/día)   19 episodios (0.093/día)
+  sanos B1 media+3σ RMS         3756 alarmas ( 18.47/día)   20 episodios (0.098/día)
+  sanos B2 T² Hotelling        13514 alarmas ( 66.45/día)   20 episodios (0.098/día)
+  sanos B3 Isolation Forest     2138 alarmas ( 10.51/día)   17 episodios (0.084/día)
+  esperadas con el objetivo (1 cada 30 días): 6.8

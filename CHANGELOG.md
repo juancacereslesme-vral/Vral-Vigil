@@ -1,5 +1,71 @@
 # Changelog
 
+## Unreleased
+
+- **Supervisión del detector** (`vralc/src/supervisor.py`):
+  - referencia por tramo y recalibración tras huecos (paradas);
+  - alarma enclavada que cuenta episodios, no ticks;
+  - objetivo de falsas alarmas en tiempo;
+  - referencia que sigue la deriva lenta (opcional);
+  - rechazo del modo común entre activos de un mismo eje.
+
+  El kernel no cambia. Tests en `test_supervisor.py`.
+- **Método corregido probado en FEMTO y XJTU-SY: FRACASO preregistrado.**
+  El protocolo (`PREREGISTRO_RTF_V2.md`) se publicó antes de descargar los
+  datos. En los 23 ensayos evaluables:
+
+  | Método | Detecta | Ensayos con falsa alarma |
+  |---|---|---|
+  | Mahalanobis + CUSUM supervisado | 35 % | 83 % |
+  | Banda media + 3σ sobre RMS | 70 % | 61 % |
+
+  Según la regla fijada, se dejan de hacer afirmaciones sobre el detector
+  propio de VRAL.
+
+  Exploratorio: la banda escrita en VRAL (`vigil/band_4d.vral`) reproduce
+  exactamente la de Python en los 32 ensayos.
+
+  `vigil/experiment/resultados_rtf_v2.md`; README y landing actualizados.
+- **Análisis posterior de por qué falla** (`vigil/experiment/analisis_fallos_v2.md`,
+  `analisis_fallos_v2.py`). Es exploratorio, no confirmatorio.
+  - **Causa:** el umbral se mide en σ de una referencia de minutos, y el
+    nivel sano se desplaza ~2σ (9–18 % del RMS) durante el rodaje.
+  - **Agravantes:**
+    - la distancia es bilateral, así que también alarman las bajadas;
+    - la curtosis;
+    - la alarma no se cierra;
+    - la recalibración tras paradas oculta fallos en IMS.
+  - **Mejor variante:** alarmar cuando el RMS duplica su línea base
+    detecta 21 de 23 fallos, con falsas alarmas en 6 de 23 ensayos. Ya
+    compila con `band_4d.vral`. Queda pendiente de una prueba preregistrada
+    con datos nuevos (v3).
+  - **Campana de Gauss entre corridas** (ajustada con los otros
+    rodamientos): 17 de 23 fallos detectados, falsas alarmas en 8 de 23.
+    Mejora a v2, pero no a la regla de 2×, porque la variación sana tiene
+    colas pesadas (2–3 % de las capturas sanas sobre μ + 3σ, frente al
+    0.13 % de una gaussiana).
+- **Validación preregistrada en NASA IMS (degradación hasta el fallo).** El
+  protocolo (`vigil/experiment/PREREGISTRO_IMS.md`) se publicó antes de
+  descargar los datos.
+  - **Resultado: FRACASO del criterio de falsas alarmas.** Con 24 h de
+    referencia y una falsa alarma cada 30 días como objetivo: 6094 alarmas
+    tick a tick en rodamientos sanos frente a ~7 esperadas. Media + 3σ y T²
+    de Hotelling fallan igual o peor.
+  - **Detección.** Avisa 72 h antes en el único fallo limpio (ensayo 2). Las
+    "detecciones" del ensayo 1 se deben a una parada de 6 días de la
+    grabación tras la que todos los rodamientos cambian de nivel.
+  - **Exploratorio, posterior:** contando episodios, 14 en sanos (~1 cada 15
+    días por rodamiento); restando el modo común del eje, una detección
+    plausible 54 h antes en el ensayo 3.
+
+  `vigil/experiment/resultados_ims.md`, `ims_validation.py`,
+  `ims_exploratory.py`. README y landing lo recogen como limitación.
+- **Demo Cortex-M4F en QEMU con datos reales** (`examples/firmware/qemu_cortex_m4/`).
+  - Variables (RMS, log-curtosis) calculadas en el MCU.
+  - El kernel de VRAL compilado para `thumbv7em-none-eabihf` (192 bytes, 41
+    instrucciones, sin saltos) reproduce los 840 veredictos de la `.so` de
+    Linux en el ensayo 2 de IMS.
+
 ## v0.4.0 — 2026-11-29
 
 **Compatibilidad:**

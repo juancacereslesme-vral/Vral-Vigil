@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **Calibrador: `h` por ARL0 objetivo** (`vralc/src/calibrate.py`). La regla
+  anterior (k = media/2, h = p99.9 de la trayectoria CUSUM del held-out) dejaba
+  k por debajo de la media del score en control: deriva positiva, y ARL0 ≈
+  longitud del held-out (64 ticks medidos en CWRU 3D, ~5,5 s a 85 ms/tick).
+  Ahora k = μ0 + k_sigma·σ0 y h se busca por simulación Monte Carlo para un
+  ARL0 objetivo (`--arl0`, default 1e5), bajo block bootstrap y T² de Hotelling,
+  quedándose con el mayor. Sobre datos gaussianos nuevos, el ARL0 real queda en
+  o por encima del objetivo (`vralc/tests/test_calibrate_arl.py`).
+  **Cambio de salida:** se elimina `diagnostics.h_ci_95` (era un IC de un
+  percentil de una trayectoria autocorrelacionada, demasiado estrecho) y se
+  añade `diagnostics.cusum`. Nuevos parámetros en CLI y en `/v1/calibrate`:
+  `arl0`, `k_sigma`, `tick_period`. Los experimentos de `vigil/experiment/`
+  conservan su copia de la regla antigua y sus resultados publicados no se
+  han recalculado.
+- **Codegen: `kurtosis` con payload ≥ 21 generaba IR inválido** (`%kt_d2{i}`
+  con i=0 colisionaba con `%kt_d{20}`). Nombres con separador
+  (`%kt_d2_{i}`); test de unicidad SSA para todos los intrínsecos
+  (`vralc/tests/test_ir_unique_ssa.py`).
+- **API: errores de clang visibles.** `/v1/compile` y `/v1/ir` devolvían solo
+  `"vralc: error en clang:"`, sin el stderr de clang. Ahora se devuelve desde la
+  primera línea `vralc:` hasta el final (rutas de tmp saneadas, máx. 4000 chars).
+- `calibrate.py` escribe `model.json` en UTF-8 explícito (fallaba en Windows).
 - **Vecindad (`nb_*`): lecturas fuera del buffer.** Las primitivas cargaban
   `neighbors[i]` para todo `i < max` y descartaban el valor con `select`
   después: con `nb_n < max` leían memoria ajena (con `nb_n <= 0`, ya en

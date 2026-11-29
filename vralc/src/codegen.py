@@ -409,13 +409,15 @@ class CodeGen:
         # Paso 2: m2 y m4
         self.emit("  %kt_m2a0 = fadd {} 0.0, 0.0".format(bt))
         self.emit("  %kt_m4a0 = fadd {} 0.0, 0.0".format(bt))
+        # Separador '_' obligatorio tras d2/d4: sin él, %kt_d2{i} con i=0 produce
+        # %kt_d20, que choca con %kt_d{i} para i=20 (IR inválido con n >= 21).
         for i in range(n):
             self.emit("  %kt_d{i} = fsub {bt} %kt_x{i}, %kt_mean".format(i=i, bt=bt))
-            self.emit("  %kt_d2{i} = fmul {bt} %kt_d{i}, %kt_d{i}".format(i=i, bt=bt))
-            self.emit("  %kt_d4{i} = fmul {bt} %kt_d2{i}, %kt_d2{i}".format(i=i, bt=bt))
-            self.emit("  %kt_m2a{i1} = fadd {bt} %kt_m2a{i}, %kt_d2{i}".format(
+            self.emit("  %kt_d2_{i} = fmul {bt} %kt_d{i}, %kt_d{i}".format(i=i, bt=bt))
+            self.emit("  %kt_d4_{i} = fmul {bt} %kt_d2_{i}, %kt_d2_{i}".format(i=i, bt=bt))
+            self.emit("  %kt_m2a{i1} = fadd {bt} %kt_m2a{i}, %kt_d2_{i}".format(
                 i=i, i1=i+1, bt=bt))
-            self.emit("  %kt_m4a{i1} = fadd {bt} %kt_m4a{i}, %kt_d4{i}".format(
+            self.emit("  %kt_m4a{i1} = fadd {bt} %kt_m4a{i}, %kt_d4_{i}".format(
                 i=i, i1=i+1, bt=bt))
         self.emit("  %kt_m2 = fdiv {} %kt_m2a{}, {}".format(bt, n, n_lit))
         self.emit("  %kt_m4 = fdiv {} %kt_m4a{}, {}".format(bt, n, n_lit))

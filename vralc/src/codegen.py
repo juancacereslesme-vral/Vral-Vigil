@@ -117,7 +117,7 @@ class CodeGen:
         self.program = program
         self.domain = program.domain
         self.target = target or "x86_64-pc-linux-gnu"
-        self._multi_domain = multi_domain  # usa linkage internal en helpers
+        self._multi_domain = multi_domain  # ya no cambia el linkage: ver _lk
         # Atributos de función "target-cpu"/"target-features" (opt-in).
         # Sin ellos (default) el subtarget de cada función sale del
         # TargetMachine que compile el .ll — comportamiento histórico. Con
@@ -368,7 +368,13 @@ class CodeGen:
 
     @property
     def _lk(self):
-        return "internal " if self._multi_domain else ""
+        # Todo lo que no es la ABI del header (<dominio>_transition,
+        # <dominio>_coherence y el main de prueba) es interno, también con un
+        # solo dominio. Antes solo en multi-dominio: el .o/.so exportaba
+        # 'transition', 'coherence', 'mahalanobis', 'dot', 'norm'... con
+        # nombres genéricos, que chocaban al enlazar con un firmware que ya
+        # los definía o al juntar dos dominios compilados por separado.
+        return "internal "
 
     def emit_builtin_distancia(self):
         bt, pt, n = self.bt, self.pt, self.n
@@ -708,8 +714,7 @@ class CodeGen:
             # estado threaded por puntero: el motor lee y RE-ESCRIBE el slot
             # que el orquestador sostiene entre eventos (A2 sin romper A1).
             params.append("%StateType* %state_ptr")
-        linkage = "internal " if self._multi_domain else ""
-        self.emit("define {}i8 @transition({}){} {{".format(linkage, ", ".join(params), self._fa))
+        self.emit("define {}i8 @transition({}){} {{".format(self._lk, ", ".join(params), self._fa))
         self.emit("entry:")
         if has_neighbors:
             self._emit_nb_prologue()
@@ -880,8 +885,7 @@ class CodeGen:
         pt = self.pt
         body = self.domain.coherence.body
         self.emit("; coherence: valida consistencia entre payloads consecutivos")
-        linkage = "internal " if self._multi_domain else ""
-        self.emit("define {}i1 @coherence({} %prev, {} %next){} {{".format(linkage, pt, pt, self._fa))
+        self.emit("define {}i1 @coherence({} %prev, {} %next){} {{".format(self._lk, pt, pt, self._fa))
         self.emit("entry:")
         if isinstance(body, ExprBool):
             self.emit("  ret i1 {}".format(1 if body.value else 0))

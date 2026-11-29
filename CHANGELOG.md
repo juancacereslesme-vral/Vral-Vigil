@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **El `.o`/`.so` solo exporta la ABI del header.** Con un solo dominio,
+  las funciones auxiliares (`transition`, `coherence`, `mahalanobis`,
+  `dot`, `norm`, `distancia`, `rms`, `kurtosis`) tenían linkage externo;
+  solo eran internas en multi-dominio. Enlazar con un firmware que ya
+  definía uno de esos nombres, o dos dominios compilados por separado,
+  fallaba con `duplicate symbol: transition` (reproducido con `clang -shared`).
+  Ahora son siempre `internal` y el objeto exporta solo
+  `<dominio>_transition`/`<dominio>_coherence` (más el `main` de prueba sin
+  `--emit-lib`). Test: `test_exported_symbols.py`. `verify_axioms.py` ahora
+  verifica el objeto de librería (`clang -c` sobre el IR de `--emit-lib`) en
+  vez del ejecutable de prueba, donde `@transition` interna se inlinea en
+  `main` y el hot path ya no se podía aislar; su patrón de x86 deja de contar
+  `jmp` como salto condicional.
+
 - **Benchmark VRAL vs C vs Rust con el mismo LLVM**
   (`vigil/tests/bench_xlang/`, `docs/BENCHMARK.md`). Un harness en C llama
   al C escrito a mano, a VRAL (con y sin `--fp-contract`) y a Rust (con y sin

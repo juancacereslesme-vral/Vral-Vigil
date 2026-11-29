@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 — 2026-11-29
+
+**Compatibilidad:**
+- **`/v1/calibrate` sin `tick_period`:** sigue igual (ARL0 = 1e5 ticks).
+- **`/v1/calibrate` con `tick_period` y sin `arl0`:** el objetivo pasa a ser
+  una falsa alarma por semana, y no 1e5 ticks.
+- **`--arl0` en la CLI:** el máximo es 1e6 (antes 1e7).
+- **Resultados CWRU publicados:** cambian, porque ahora salen del calibrador
+  actual.
 
 - **Resultados CWRU repetidos con el calibrador nuevo.** `vigil/reproduce.py`
   tenía su propia regla de umbral (k = media/2, h = p99.9 del held-out),

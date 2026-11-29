@@ -46,7 +46,7 @@ import calibrate as _cal                             # noqa: E402
 # Fuente canónica del número de versión. CITATION.cff, el badge del landing
 # (api/static/index.html) y el tag de release deben coincidir con este valor
 # — no hay build step que los derive automáticamente, se sincronizan a mano.
-_VERSION      = "0.3.0"
+_VERSION      = "0.4.0"
 
 _MAX_VRAL      = 512 * 1024        # 512 KB
 _MAX_CSV       = 10 * 1024 * 1024  # 10 MB

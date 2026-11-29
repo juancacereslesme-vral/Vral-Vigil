@@ -31,9 +31,7 @@ def example_text():
 @pytest.mark.skipif(not os.path.exists(EXAMPLE), reason="examples/ no está (imagen Docker)")
 def test_embedded_example_matches_examples_file():
     with open(EXAMPLE, encoding="utf-8") as f:
-        assert f.read().replace("
-", "
-") == A.EXAMPLE_RODAMIENTO
+        assert f.read() == A.EXAMPLE_RODAMIENTO   # en modo texto, CRLF ya llega como LF
 
 
 def spec_text(body, name="Prueba"):

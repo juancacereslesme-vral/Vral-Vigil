@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Calibración: objetivo de falsas alarmas en tiempo.** El ARL0 se fijaba
+  en ticks (1e5 por defecto), y con los ticks de 85 ms de CWRU eso es una
+  falsa alarma cada ~2,4 h por máquina: unas 10 al día. Ahora, con
+  `--tick-period` (API: `tick_period`), el objetivo se expresa en tiempo:
+  `--false-alarm-every 30d` (API: `false_alarm_hours`), y por defecto una
+  por semana. Sin `tick_period` sigue siendo 1e5 ticks. El máximo es 1e6
+  ticks en CLI y API, porque más allá la simulación ya no fija `h` con
+  fiabilidad (la CLI aceptaba hasta 1e7). Un objetivo por defecto no
+  alcanzable se recorta a 1e6 con un aviso (`arl0_note`); uno explícito se
+  rechaza explicando cómo conseguirlo (ticks más largos). Nuevos
+  diagnósticos: `arl0_source`, `arl0_note`, `false_alarms_per_day`.
 - **Windows.** `compiler.py` importaba `resource` (solo POSIX) y fallaba al
   arrancar. Ahora los rlimits y el kill por grupo de procesos son solo
   POSIX; en Windows el timeout de clang mata el proceso con `kill()`. Allí

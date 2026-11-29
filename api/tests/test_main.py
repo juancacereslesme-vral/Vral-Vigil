@@ -475,6 +475,28 @@ def test_calibrate_reports_arl0_diagnostics():
     assert cus["mean_hours_between_false_alarms"] is not None
 
 
+@pytest.mark.integration
+def test_calibrate_false_alarm_hours():
+    r = client.post(
+        "/v1/calibrate",
+        data={"domain": "FaCheck", "tick_period": "1", "false_alarm_hours": "0.5"},
+        files={"file": _csv_file(rows=400)},
+    )
+    assert r.status_code == 200, r.text
+    cus = r.json()["diagnostics"]["cusum"]
+    assert cus["arl0_target"] == 1800 and cus["arl0_source"] == "false_alarm_every"
+    assert cus["false_alarms_per_day"] == 48.0
+
+
+def test_calibrate_false_alarm_hours_needs_tick_period():
+    r = client.post(
+        "/v1/calibrate",
+        data={"domain": "Test", "false_alarm_hours": "24"},
+        files={"file": _csv_file(rows=50)},
+    )
+    assert r.status_code == 400 and "tick_period" in r.text
+
+
 def test_calibrate_arl0_out_of_range():
     for bad in ("10", "1e7"):
         r = client.post(

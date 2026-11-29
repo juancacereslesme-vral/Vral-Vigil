@@ -45,6 +45,7 @@ HEALTHY, HEALTHY_ALT = 0.5, 0.3
 RULE = "point {s} alert > 2 x baseline for 1 min, clear < 1.5 x baseline for 10 min"
 CH_A, CH_C = "accHorizRear_A", "accHorizFrontal_C"
 SPEED_COL = "meanAbs_speed / rpm"
+SET_COL = "setSpeed / rpm"
 
 
 def bands_for(run, single=False):
@@ -251,18 +252,29 @@ def read_conditions(path):
     # La descripción llama "dateTime" a la columna de tiempo; en los CSV reales
     # se llama "Time" (comprobado en B02 al descargar).
     it = head.index("dateTime") if "dateTime" in head else head.index("Time")
-    isp = head.index(SPEED_COL)
-    t, rpm = [], []
+    isp, iset = head.index(SPEED_COL), head.index(SET_COL)
+
+    def num(s):
+        try:
+            return float(s.replace(",", "."))
+        except ValueError:
+            return float("nan")
+    t, rpm, rset = [], [], []
     for r in rows[1:]:
-        if len(r) <= max(it, isp) or not r[it].strip():
+        if len(r) <= max(it, isp, iset) or not r[it].strip():
             continue
         t.append(_parse_dt(r[it]))
-        try:
-            rpm.append(float(r[isp].replace(",", ".")))
-        except ValueError:
-            rpm.append(float("nan"))
+        rpm.append(num(r[isp]))
+        rset.append(num(r[iset]))
     t0 = t[0]
-    return np.array([(x - t0).total_seconds() for x in t]), np.array(rpm)
+    return np.array([(x - t0).total_seconds() for x in t]), np.array(rpm), np.array(rset)
+
+
+def speed_ratio(rpm, rset):
+    """Mediana de velocidad medida / consigna. En B04 sale 0.5: la columna medida
+    es la mitad de la consigna (defecto del archivo, visto al descargar)."""
+    ok = np.isfinite(rpm) & np.isfinite(rset) & (rset > 0)
+    return float(np.median(rpm[ok] / rset[ok])) if ok.any() else float("nan")
 
 
 def load_run(out, run):
@@ -279,14 +291,15 @@ def load_run(out, run):
     cond = list((out / "csv").glob(run + "_operatingConditions.csv"))
     if not cond:
         return None, "sin {}_operatingConditions.csv".format(run)
-    t, rpm = read_conditions(cond[0])
+    t, rpm, rset = read_conditions(cond[0])
     note = ""
     keep = m - 1 < len(t)                                  # captura Mi <-> fila i
     if not keep.all() or len(t) != len(m):
         note = "{} capturas y {} filas de condiciones; se alinean por orden".format(len(m), len(t))
     m, ra, rc = m[keep], ra[keep], rc[keep]
     idx = m - 1
-    return {"t": t[idx], "X": np.column_stack([ra, rc, rpm[idx]]), "m": m}, note
+    return {"t": t[idx], "X": np.column_stack([ra, rc, rpm[idx]]), "m": m, "rpm_set": rset[idx],
+            "speed_ratio": speed_ratio(rpm, rset)}, note
 
 
 def episodes(t, raw, start_s):
@@ -348,13 +361,20 @@ def score(t, starts, ref_end, frac):
             "lead_h": (t[-1] - det[0]) / 3600 if det else None}
 
 
-def evaluate_run(out, run):
-    data, note = load_run(out, run)
+def evaluate_run(out, run, speed="medida", data=None):
+    """speed="medida": meanAbs_speed, como en el preregistro; "consigna": setSpeed."""
+    if data is None:
+        data, note = load_run(out, run)
+    else:
+        data, note = data
     if data is None:
         return {"run": run, "error": note}
-    t, X = data["t"], data["X"]
+    t, X = data["t"], data["X"].copy()
+    if speed == "consigna":
+        X[:, 2] = data["rpm_set"]
     life = float(t[-1] - t[0])
     res = {"run": run, "note": note, "captures": int(len(t)), "life_h": life / 3600,
+           "speed_source": speed, "speed_ratio": data["speed_ratio"],
            "speed": "variable" if RUNS[run][0] != RUNS[run][1] else "constante",
            "rpm_min": float(np.nanmin(X[:, 2])), "rpm_max": float(np.nanmax(X[:, 2]))}
     spec1, spec2 = alarm_spec(run), alarm_spec(run, single=True)
@@ -418,15 +438,43 @@ def summarize(results):
 
 
 def cmd_evaluate(a):
+    """Desviación documentada (decidida al descargar, antes de calcular ningún
+    resultado): un ensayo cuya velocidad medida no coincide con la consigna
+    (mediana del cociente fuera de [0.9, 1.1]) tiene el archivo de condiciones
+    defectuoso. Queda fuera de los criterios, como manda el preregistro para los
+    archivos defectuosos, y se informa en dos análisis de sensibilidad:
+    con la consigna como velocidad, y literal, con la velocidad medida."""
     out = pathlib.Path(a.out)
-    results = [evaluate_run(out, run) for run in RUNS]
-    summ, text = summarize(results)
+    loaded = {run: load_run(out, run) for run in RUNS}
+
+    def defective(run):
+        d = loaded[run][0]
+        return d is not None and not (0.9 <= d["speed_ratio"] <= 1.1)
+    bad = [run for run in RUNS if defective(run)]
+    literal = [evaluate_run(out, run, "medida", loaded[run]) for run in RUNS]
+    primary = [r for r in literal if r["run"] not in bad]
+    with_set = [r for r in literal if r["run"] not in bad] + \
+               [evaluate_run(out, run, "consigna", loaded[run]) for run in bad]
+    analyses = {}
+    text = ""
+    for name, res, title in (("principal", primary, "PRINCIPAL (criterios del preregistro)"),
+                             ("consigna", with_set, "SENSIBILIDAD A: ensayos defectuosos con la consigna"),
+                             ("literal", literal, "SENSIBILIDAD B: literal, velocidad medida en todos")):
+        summ, t = summarize(res)
+        analyses[name] = summ
+        text += "##### {} #####\n{}\n\n".format(title, t)
+    text += "Velocidad medida / consigna (mediana): " + ", ".join(
+        "{} {:.3f}".format(run, loaded[run][0]["speed_ratio"]) for run in RUNS if loaded[run][0] is not None)
+    text += "\nArchivo de condiciones defectuoso (fuera de los criterios): " + (", ".join(bad) or "ninguno")
+    results = literal + [r for r in with_set if r.get("speed_source") == "consigna"]
+    summ = {"analyses": analyses, "defective_speed": bad}
     for r in results:
         if "error" in r:
             text += "\n{}: {}".format(r["run"], r["error"])
             continue
-        text += ("\n{run}: {captures} capturas, {life_h:.1f} h, velocidad {speed} ({rpm_min:.0f}-{rpm_max:.0f} rpm)"
-                 "{n}".format(n=" — " + r["note"] if r["note"] else "", **r))
+        text += ("\n{run} [velocidad {speed_source}]: {captures} capturas, {life_h:.1f} h, velocidad {speed} "
+                 "({rpm_min:.0f}-{rpm_max:.0f} rpm, medida/consigna {speed_ratio:.3f}){n}"
+                 .format(n=" — " + r["note"] if r["note"] else "", **r))
         for m in ("M1", "M2", "B1"):
             x = r[m]
             text += "\n  {}: FA {} (primera {}), detecta {} (antelación {})".format(

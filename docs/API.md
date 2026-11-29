@@ -11,6 +11,11 @@
 
 Rate limit: 20 req/min por IP.
 
+`/v1/compile` y `/v1/ir` aceptan el form field opcional `fp_contract`
+(bool, default `false`). Con `true`, el IR permite fusionar `a*b+c` en FMA.
+Es más rápido en CPUs con FMA, pero los resultados dejan de ser bit a bit
+iguales entre targets (ver [AXIOMS.md](AXIOMS.md#reproducibilidad-numérica-entre-targets-y---fp-contract)).
+
 ## `/v1/calibrate`
 
 Campos del formulario (multipart):

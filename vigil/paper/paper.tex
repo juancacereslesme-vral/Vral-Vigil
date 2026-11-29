@@ -351,21 +351,33 @@ into the benchmark binary
   \item 3D domain — VRAL \texttt{.so}: 8.2\,ns/tick,
         hand-written C (inlined): 5.2\,ns/tick (1.57$\times$ overhead).
 \end{itemize}
-The overhead originates from the dynamic-library call boundary, which
-prevents the compiler from inlining the transition function into the
-calling context.
-Bare-metal targets produce a linkable \texttt{.o}; static linking
-with LTO exposes the full arithmetic to the optimizer and recovers
-the hand-written baseline. We verify this directly (\texttt{vigil/tests/%
-bench\_cwru\_lto.c}): compiling the same 2D domain to an object file and
-linking it with \texttt{-flto} against a hand-written reference in the
-same LTO unit, on a 2-core commodity laptop (AMD Athlon Silver 3050U,
-$10^6$ ticks/round, median of 7 rounds, payload varied per iteration via
-a 64-sample deterministic table to prevent loop-invariant hoisting), the
-dynamic \texttt{.so} path is 1.17--1.58$\times$ slower than the
-hand-written reference across independent runs, while the statically-linked
-LTO path is 0.65--1.00$\times$ — matching or, within measurement noise,
-marginally exceeding it. The claim held in every run measured.
+A follow-up measurement does not support attributing this overhead to the
+dynamic-library call boundary, and static linking with LTO does
+\emph{not} recover the hand-written baseline.
+An earlier version of this paper reported the opposite (LTO path at
+0.65--1.00$\times$ the hand-written reference, \texttt{vigil/tests/%
+bench\_cwru\_lto.c}); that comparison was biased: the C reference was
+compiled without \texttt{-fno-math-errno}, so its \texttt{sqrtf} kept an
+\texttt{errno} branch and a \texttt{libm} call path, whereas
+\texttt{vralc} emits \texttt{llvm.sqrt} directly.
+With a fair reference (\texttt{-O3 -march=native -fno-math-errno};
+Intel Xeon Platinum 8280, clang~23.1.6, $2{\times}10^7$ ticks/round,
+median of 11 interleaved rounds, payload varied per iteration via a
+64-sample deterministic table), hand-written C runs at 5.65\,ns/tick and
+the 2D VRAL kernel at 7.1\,ns/tick (1.20--1.27$\times$), with little
+difference between \texttt{.so}, static, and LTO linking: the loop is
+latency-bound by the CUSUM state recurrence, so call overhead is largely
+hidden.
+The remaining gap is in the generated code. Clang contracts
+$a{\cdot}b+c$ into fused multiply-add by default, while \texttt{vralc}
+emitted separate multiplies and adds, plus reductions seeded with
+$+0.0$ that the optimizer cannot remove without discarding signed zeros.
+\texttt{vralc} no longer emits the seeds, and an opt-in
+\texttt{--fp-contract} flag permits FMA contraction; with contraction the
+kernel reaches 5.95\,ns/tick under LTO (1.05$\times$).
+Contraction is off by default because it changes rounding relative to
+targets without FMA (e.g.\ Cortex-M0+, RV32IMC soft-float), and would
+break bit-identical results across targets.
 
 \paragraph{Cross-speed generalization (negative result).}
 Calibrating on 1797~RPM and evaluating on out-of-distribution speeds

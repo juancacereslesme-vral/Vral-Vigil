@@ -192,7 +192,7 @@ def compile_to_obj(spec_src: str, triple: str, outdir: str) -> str | None:
         print("vralc: {}".format(e))
         return None
     ll_path, obj_path = os.path.join(outdir, "ref.ll"), os.path.join(outdir, "ref.o")
-    with open(ll_path, "w") as f:
+    with open(ll_path, "w", encoding="utf-8") as f:
         f.write(ir)
     flags = ["-c", "-O3"] + ([] if _is_baremetal(triple) else ["-fPIC"])
     r = subprocess.run(["clang", "--target={}".format(triple)] + TARGET_EXTRA_FLAGS[triple]
@@ -248,7 +248,17 @@ def check_axioms(asm: str, hot: str, target: str, softfloat: bool,
             result["A3"] = "SKIP"
     return result
 
+def _safe_stdio():
+    """Consolas Windows (cp1252): un carácter no representable, como '→', hacía
+    fallar el print con UnicodeEncodeError. Se reemplaza en vez de fallar."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
 def main():
+    _safe_stdio()
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", default=None, help="spec .vral alternativo (reemplaza a los de referencia)")
@@ -256,7 +266,7 @@ def main():
 
     specs = SPECS
     if args.spec:
-        with open(args.spec) as f:
+        with open(args.spec, encoding="utf-8") as f:
             specs = [(os.path.basename(args.spec), f.read())]
 
     if not shutil.which("llvm-objdump"):

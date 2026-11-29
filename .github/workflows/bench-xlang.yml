@@ -1,0 +1,32 @@
+name: bench-xlang
+
+# Prueba de humo del benchmark VRAL vs C vs Rust (docs/BENCHMARK.md): que
+# compile, que los kernels coincidan con el C y que LTO los inlinee. Los
+# runners compartidos dan números con ruido: no son una medición.
+on:
+  pull_request:
+    paths:
+      - "vigil/tests/bench_xlang/**"
+      - "vigil/tests/handwritten_cwru.c"
+      - "vigil/motor_health_cwru.vral"
+      - "vralc/src/**"
+      - ".github/workflows/bench-xlang.yml"
+  workflow_dispatch:
+
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust estable
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: clang y lld con el mismo LLVM que rustc
+        run: |
+          V=$(rustc -vV | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
+          echo "rustc usa LLVM $V"
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh "$V"
+          echo "LLVM_V=$V" >> "$GITHUB_ENV"
+      - name: Benchmark (1 repetición)
+        run: CLANG=clang-$LLVM_V LLD=ld.lld-$LLVM_V REPS=1 REQUIRE_INLINE=1 vigil/tests/bench_xlang/run.sh

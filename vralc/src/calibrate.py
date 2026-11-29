@@ -103,17 +103,173 @@ def _shapiro(data: np.ndarray, names: list[str]) -> list[dict]:
         results.append({"feature": name, "p": round(float(p), 4), "ok": bool(p >= 0.05)})
     return results
 
-def _calibrate_cusum(scores: np.ndarray, decay: float) -> tuple[float, float, float, float]:
-    k    = float(scores.mean() / 2.0)
-    S, vals = 0.0, []
-    for s in scores:
-        S = max(0.0, decay * S + s - k)
-        vals.append(S)
-    h = max(float(np.percentile(vals, 99.9)), 1e-6)
-    rng  = np.random.default_rng(0)
-    bs   = [float(np.percentile(rng.choice(vals, size=len(vals), replace=True), 99.9))
-            for _ in range(2000)]
-    return k, h, float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))
+# ── Calibración CUSUM por ARL0 objetivo ─────────────────────────────────────
+#
+# Regla anterior (eliminada): k = media/2 y h = percentil 99.9 de la trayectoria
+# CUSUM sobre el held-out, arrancando en S=0. Dos defectos:
+#   1) k = media/2 aplica la fórmula estandarizada (k = δ/2 con μ0 = 0) a scores
+#      de Mahalanobis, cuya media en control es ≈ √p > 0. El incremento s - k tiene
+#      deriva POSITIVA en control y S converge a ≈ (μ0 - k)/(1 - decay), por encima
+#      de cualquier h tomado de un tramo corto que arranca en 0.
+#   2) h ≈ máximo de esa trayectoria transitoria → ARL0 ≈ longitud del held-out
+#      (medido: ARL0 = 64 ticks en CWRU 3D, ~5.5 s a 85 ms/tick).
+#
+# Regla nueva:
+#   k = μ0 + k_sigma·σ0  (μ0, σ0: media y desvío de los scores held-out, fuera de la
+#       muestra usada para estimar mean/inv_cov). Deriva negativa en control.
+#   h = el menor umbral cuyo ARL0 simulado ≥ objetivo, bajo DOS modelos del score
+#       en control, y se toma el mayor (conservador):
+#       - empírico: block bootstrap de los scores held-out (conserva autocorrelación)
+#       - gaussiano: T² de Hotelling con error de estimación,
+#         d² ~ (n+1)(n-1)p / (n(n-p)) · F(p, n-p), con n = n_cal.
+#   ARL0 = ticks totales / alarmas sobre cadenas paralelas que se reinician en 0
+#   tras cada alarma (estimador de renovación; igual que el reset post-alarma).
+
+_ARL_EVENTS    = 40           # alarmas esperadas por estimación → error relativo ≈ 16 %
+_ARL_MAX_DRAWS = 8_000_000    # techo de memoria: matriz float32 de ≤ 32 MB por modelo
+_ARL_MIN_STEPS = 2_000        # pasos por cadena: acota el sesgo del arranque en S=0
+_ARL_CHAINS    = 4_096
+_ARL_SEED      = 2026
+
+
+class _EmpiricalScores:
+    """Block bootstrap de scores observados (conserva la autocorrelación local)."""
+
+    name = "empirical_block_bootstrap"
+
+    def __init__(self, scores: np.ndarray, shift: float = 0.0):
+        self.scores = np.asarray(scores, dtype=np.float32) + np.float32(shift)
+        n = len(self.scores)
+        self.block = max(1, min(n, int(round(n ** (1.0 / 3.0)))))
+
+    def matrix(self, rng, n_steps: int, n_chains: int) -> np.ndarray:
+        n, b = len(self.scores), self.block
+        n_blocks = -(-n_steps // b)
+        starts = rng.integers(0, n - b + 1, size=(n_chains, n_blocks))
+        idx = (starts[:, :, None] + np.arange(b)).reshape(n_chains, n_blocks * b)
+        return np.ascontiguousarray(self.scores[idx[:, :n_steps]].T)   # (n_steps, n_chains)
+
+
+class _GaussianScores:
+    """Score de Mahalanobis de un punto nuevo bajo normalidad, con error de estimación:
+    d² ~ (n+1)(n-1)p / (n(n-p)) · F(p, n-p)  (T² de Hotelling, n = n_cal)."""
+
+    name = "gaussian_hotelling_t2"
+
+    def __init__(self, n_cal: int, p: int):
+        self.n, self.p = n_cal, p
+        self.c = (n_cal + 1) * (n_cal - 1) * p / (n_cal * (n_cal - p))
+
+    def matrix(self, rng, n_steps: int, n_chains: int) -> np.ndarray:
+        f = rng.f(self.p, self.n - self.p, size=(n_steps, n_chains))
+        return np.sqrt(self.c * f).astype(np.float32)
+
+    def moments(self, n_samples: int = 200_000) -> tuple[float, float]:
+        s = self.matrix(np.random.default_rng(_ARL_SEED), n_samples, 1)
+        return float(s.mean()), float(s.std())
+
+
+def _arl_budget(arl_target: float) -> tuple[int, int]:
+    draws    = int(min(_ARL_MAX_DRAWS, max(_ARL_EVENTS * arl_target, _ARL_MIN_STEPS * 64)))
+    n_steps  = max(_ARL_MIN_STEPS, -(-draws // _ARL_CHAINS))
+    n_chains = max(64, -(-draws // n_steps))
+    return n_steps, n_chains
+
+
+def _scores(sampler, arl_target: float) -> np.ndarray:
+    """Matriz fija de scores (n_steps × n_chains): la misma para todo h probado
+    (números aleatorios comunes → la búsqueda de h es estable)."""
+    n_steps, n_chains = _arl_budget(arl_target)
+    return sampler.matrix(np.random.default_rng(_ARL_SEED), n_steps, n_chains)
+
+
+def _simulate_arl(M: np.ndarray, k: float, h: float, decay: float) -> float:
+    """ARL por renovación: ticks totales / alarmas, con reset a 0 tras cada alarma
+    (cada cadena arranca en S=0, igual que tras un reset)."""
+    n_steps, n_chains = M.shape
+    S = np.zeros(n_chains)
+    alarms = 0
+    for row in M:
+        S *= decay
+        S += row
+        S -= k
+        np.maximum(S, 0.0, out=S)
+        hit = S > h
+        n_hit = int(np.count_nonzero(hit))
+        if n_hit:
+            alarms += n_hit
+            S[hit] = 0.0
+    return float("inf") if alarms == 0 else n_steps * n_chains / alarms
+
+
+def _h_for_arl0(M: np.ndarray, k: float, decay: float, arl_target: float,
+                h_start: float) -> tuple[float, float]:
+    """Menor h (al ~1 %) con ARL0 simulado ≥ objetivo. Devuelve (h, ARL0 estimado)."""
+    lo, hi = 0.0, max(h_start, 1e-6)
+    arl_hi = _simulate_arl(M, k, hi, decay)
+    for _ in range(60):                      # duplicar hasta cumplir el objetivo
+        if arl_hi >= arl_target:
+            break
+        lo, hi = hi, hi * 2.0
+        arl_hi = _simulate_arl(M, k, hi, decay)
+    else:
+        raise RuntimeError("no se alcanza ARL0={:g}: el CUSUM no es estable en control "
+                           "(revisar k_sigma/decay)".format(arl_target))
+    while hi - lo > 0.01 * hi:               # bisección hasta ~1 % de h
+        mid = 0.5 * (lo + hi)
+        arl_mid = _simulate_arl(M, k, mid, decay)
+        if arl_mid >= arl_target:
+            hi, arl_hi = mid, arl_mid
+        else:
+            lo = mid
+    return hi, arl_hi
+
+
+def _round_arl(v: float):
+    """ARL para JSON: inf no es JSON válido → None (= ninguna alarma en la simulación)."""
+    return None if math.isinf(v) else round(float(v), 1)
+
+
+def _calibrate_cusum(held_scores: np.ndarray, decay: float, n_cal: int, p: int,
+                     arl0_target: float, k_sigma: float) -> dict:
+    """k y h para un ARL0 objetivo. Ver el comentario de cabecera de esta sección."""
+    mu0, sd0 = float(held_scores.mean()), float(held_scores.std(ddof=1))
+    samplers = [_EmpiricalScores(held_scores)]
+    k = mu0 + k_sigma * sd0
+    if n_cal > p + 1:
+        gauss = _GaussianScores(n_cal, p)
+        g_mu, g_sd = gauss.moments()
+        k = max(k, g_mu + k_sigma * g_sd)    # deriva negativa bajo ambos modelos
+        samplers.append(gauss)
+    k = max(k, 1e-6)
+
+    per_model = {}
+    for smp in samplers:
+        M = _scores(smp, arl0_target)
+        h_m, arl_m = _h_for_arl0(M, k, decay, arl0_target, h_start=max(sd0, 1e-3))
+        per_model[smp.name] = {"h": h_m, "arl0": arl_m, "_M": M}
+    h = max(v["h"] for v in per_model.values())
+    # ARL0 de cada modelo con el h final (el modelo que no fijó h queda por encima)
+    for v in per_model.values():
+        v["arl0_at_h"] = _simulate_arl(v.pop("_M"), k, h, decay)
+
+    # ARL1 orientativo: score medio desplazado δ = 2·k_sigma·σ0 (el cambio de diseño de k)
+    delta = 2.0 * k_sigma * sd0
+    M1 = _EmpiricalScores(held_scores, shift=delta).matrix(
+        np.random.default_rng(_ARL_SEED + 1), _ARL_MIN_STEPS, 256)
+    arl1 = _simulate_arl(M1, k, h, decay)
+
+    n_steps, n_chains = _arl_budget(arl0_target)
+    expected_events = n_steps * n_chains / arl0_target
+
+    return {
+        "k": k, "h": h,
+        "in_control_score": {"mean": mu0, "std": sd0},
+        "block_length": samplers[0].block,
+        "per_model": per_model,
+        "arl1_design_shift": {"delta": delta, "arl1": arl1},
+        "arl0_rel_error": 1.0 / math.sqrt(max(expected_events, 1.0)),
+    }
 
 def _eval_fpr(data: np.ndarray, mean: np.ndarray, inv_cov: np.ndarray,
               k: float, h: float, decay: float) -> tuple[int, int]:
@@ -221,11 +377,29 @@ def calibrate(args):
         estimator = "OAS"
         print("OAS shrinkage rho={:.4f}".format(rho))
 
-    # Calibrar CUSUM (k, h) sobre held
+    # Calibrar CUSUM (k, h) sobre held: h para un ARL0 objetivo
+    arl0_target = float(getattr(args, "arl0", 1e5))
+    k_sigma     = float(getattr(args, "k_sigma", 0.5))
+    tick_period = getattr(args, "tick_period", None)
+    if len(held) < 50:
+        print("calibrate: advertencia — held-out de {} ticks; el ARL0 empírico se apoya "
+              "en pocos datos (se recomiendan ≥50)".format(len(held)))
     scores = np.array([_mahal(x, mean, inv_cov) for x in held])
-    k, h, h_lo, h_hi = _calibrate_cusum(scores, args.decay)
-    print("k={:.4f}  h={:.4f} [95%CI {:.4f},{:.4f}]  decay={}".format(
-        k, h, h_lo, h_hi, args.decay))
+    try:
+        cus = _calibrate_cusum(scores, args.decay, len(cal), n_feat, arl0_target, k_sigma)
+    except RuntimeError as e:
+        print("calibrate: {}".format(e), file=sys.stderr)
+        sys.exit(1)
+    k, h = cus["k"], cus["h"]
+    print("k={:.4f}  h={:.4f}  decay={}  (ARL0 objetivo={:g} ticks)".format(
+        k, h, args.decay, arl0_target))
+    for name, v in cus["per_model"].items():
+        print("  ARL0[{}] con h final ~ {:.4g} ticks".format(name, v["arl0_at_h"]))
+    print("  ARL1 (score medio +{:.3g}) ~ {:.3g} ticks".format(
+        cus["arl1_design_shift"]["delta"], cus["arl1_design_shift"]["arl1"]))
+    if tick_period:
+        print("  Tiempo medio entre falsas alarmas ~ {:.3g} h".format(
+            arl0_target * tick_period / 3600.0))
 
     # FPR test (si hay datos)
     fpr_result = None
@@ -261,14 +435,30 @@ def calibrate(args):
             "estimator":   estimator,
             "oas_rho":     round(rho, 4) if not math.isnan(rho) else None,
             "shapiro_wilk": sw,
-            "h_ci_95":     [round(h_lo, 4), round(h_hi, 4)],
+            "cusum": {
+                "method":       "arl0_target",
+                "k_sigma":      k_sigma,
+                "in_control_score": {kk: round(vv, 6) for kk, vv in cus["in_control_score"].items()},
+                "arl0_target":  arl0_target,
+                "arl0_estimate": {name: _round_arl(v["arl0_at_h"])
+                                  for name, v in cus["per_model"].items()},
+                "h_by_model":   {name: round(v["h"], 6) for name, v in cus["per_model"].items()},
+                "arl0_rel_error": round(cus["arl0_rel_error"], 3),
+                "block_length": cus["block_length"],
+                "arl1_design_shift": {
+                    "delta": round(cus["arl1_design_shift"]["delta"], 6),
+                    "arl1":  _round_arl(cus["arl1_design_shift"]["arl1"]),
+                },
+                "mean_hours_between_false_alarms": (
+                    round(arl0_target * tick_period / 3600.0, 3) if tick_period else None),
+            },
             "fpr_test":    fpr_result,
         },
         "c_snippet": _make_snippet(args.domain, model, n_feat),
     }
 
     out_path = pathlib.Path(args.output)
-    out_path.write_text(json.dumps(out, indent=2, ensure_ascii=False))
+    out_path.write_text(json.dumps(out, indent=2, ensure_ascii=False), encoding="utf-8")
     print("\nModelo → {}".format(out_path))
     print("\nSnippet C:")
     print(out["c_snippet"])
@@ -296,7 +486,20 @@ Ejemplos:
     p.add_argument("--verdict1",       default="NORMAL",     help="Nombre del veredicto 1 (default: NORMAL)")
     p.add_argument("--verdict2",       default="ALERTA",     help="Nombre del veredicto 2 (default: ALERTA)")
     p.add_argument("--robust", action="store_true",          help="Usar MCD en vez de OAS (tolera ~30%% datos contaminados; requiere scikit-learn)")
+    p.add_argument("--arl0",     type=float, default=1e5,    help="ARL0 objetivo: ticks medios entre falsas alarmas en control (default: 1e5)")
+    p.add_argument("--k-sigma",  type=float, default=0.5,    help="k = media + k_sigma·desvío del score en control (default: 0.5)")
+    p.add_argument("--tick-period", type=float, default=None, help="Segundos por tick, solo para informar horas entre falsas alarmas")
     args = p.parse_args()
+
+    if not 100 <= args.arl0 <= 1e7:
+        print("calibrate: --arl0 debe estar en [100, 1e7]", file=sys.stderr)
+        sys.exit(1)
+    if not 0.0 <= args.k_sigma <= 5.0:
+        print("calibrate: --k-sigma debe estar en [0, 5]", file=sys.stderr)
+        sys.exit(1)
+    if args.tick_period is not None and not args.tick_period > 0:
+        print("calibrate: --tick-period debe ser > 0", file=sys.stderr)
+        sys.exit(1)
 
     if not 0.1 <= args.cal_frac <= 0.8:
         print("calibrate: --cal-frac debe estar en [0.1, 0.8]", file=sys.stderr)

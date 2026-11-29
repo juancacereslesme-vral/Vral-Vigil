@@ -278,15 +278,93 @@ class CodeGen:
     def emit_capsid_type(self):
         self.emit("%CapsidType = type {{ i64, i32, i8, i16, {} }}".format(self.pt))
 
-    # ----- Builtins -----
+    # ----- Aritmética dependiente del target (axiomas A2/A3) -----
+    #
+    # llvm.maxnum/minnum solo se bajan a instrucciones donde la ISA las tiene
+    # (x86-64: maxss/minss + arreglo de NaN; AArch64: fmaxnm/fminnm). En ARMv7
+    # (Cortex-M4F, ARM32 Linux) y en targets sin FPU se bajan a llamadas a
+    # fmaxf/fminf de libm: el objeto queda con símbolos de libc sin resolver (A2).
+    # Ahí se emite la misma semántica con fcmp + select (IT/predicado, sin saltos).
+    #
+    # llvm.sqrt en targets sin FPU se baja a sqrtf (libm). Ahí se emite sqrt por
+    # software: estimación por bits + iteraciones de Newton en número FIJO, solo
+    # con fmul/fadd/fdiv (que en softfloat van a compiler-rt, no a libm).
 
-    def _sqrt(self, src_reg: str) -> str:
-        """Emite sqrt sobre bt, devuelve el registro resultado."""
-        suf = fp_suffix(self.bt)
-        self.declares.add("declare {bt} @llvm.sqrt.{suf}({bt})".format(bt=self.bt, suf=suf))
-        r = self.fresh()
-        self.emit("  {} = call {} @llvm.sqrt.{}({} {})".format(r, self.bt, suf, self.bt, src_reg))
+    _NATIVE_MINMAX = ("x86_64", "aarch64")
+    _SOFTFLOAT = ("thumbv7m-none-eabi", "thumbv6m-none-eabi", "riscv32-unknown-none-elf")
+    NAN     = "0x7FF8000000000000"
+    POS_INF = "0x7FF0000000000000"
+    NEG_INF = "0xFFF0000000000000"
+
+    def _native_minmax(self) -> bool:
+        return self.target.split("-")[0] in self._NATIVE_MINMAX
+
+    def _fminmax(self, a: str, b: str, kind: str, r: str = None) -> str:
+        """max/min con semántica maxnum/minnum (si un operando es NaN, el otro)."""
+        bt, r = self.bt, r or self.fresh()
+        intr = "maxnum" if kind == "max" else "minnum"
+        if self._native_minmax():
+            suf = fp_suffix(bt)
+            self.declares.add("declare {bt} @llvm.{i}.{suf}({bt}, {bt})".format(
+                bt=bt, i=intr, suf=suf))
+            self.emit("  {} = call {} @llvm.{}.{}({} {}, {} {})".format(
+                r, bt, intr, suf, bt, a, bt, b))
+            return r
+        c, m, bnan = self.fresh(), self.fresh(), self.fresh()
+        self.emit("  {} = fcmp {} {} {}, {}".format(c, "ogt" if kind == "max" else "olt", bt, a, b))
+        self.emit("  {} = select i1 {}, {} {}, {} {}".format(m, c, bt, a, bt, b))  # NaN → b
+        self.emit("  {} = fcmp uno {} {}, {}".format(bnan, bt, b, b))
+        self.emit("  {} = select i1 {}, {} {}, {} {}".format(r, bnan, bt, a, bt, m))  # b NaN → a
         return r
+
+    def _sqrt(self, src_reg: str, r: str = None) -> str:
+        """Emite sqrt sobre bt, devuelve el registro resultado."""
+        bt, r = self.bt, r or self.fresh()
+        if self.target not in self._SOFTFLOAT:
+            suf = fp_suffix(bt)
+            self.declares.add("declare {bt} @llvm.sqrt.{suf}({bt})".format(bt=bt, suf=suf))
+            self.emit("  {} = call {} @llvm.sqrt.{}({} {})".format(r, bt, suf, bt, src_reg))
+            return r
+        # Software: y0 = bits(x)/2 + MAGIC (≈ sqrt, error < 4 %), y ← (y + x/y)/2.
+        # 3 iteraciones (float) / 4 (double) llegan a ~1 ulp en el rango normal.
+        # Subnormales: la estimación por bits es mala; se escala x por 2^64
+        # (float) / 2^128 (double), exacto, y el resultado por 2^-32 / 2^-64.
+        if bt == "float":
+            it, magic, iters = "i32", 0x1FBD1DF5, 3
+            min_normal, up, down = "0x3810000000000000", "0x43F0000000000000", "0x3DF0000000000000"
+        else:
+            it, magic, iters = "i64", 0x1FF7A3BEA91D9B1B, 4
+            min_normal, up, down = "0x0010000000000000", "0x47F0000000000000", "0x3BF0000000000000"
+        sub, sc_up, sc_down, xs = (self.fresh() for _ in range(4))
+        self.emit("  {} = fcmp olt {} {}, {}".format(sub, bt, src_reg, min_normal))
+        self.emit("  {} = select i1 {}, {} {}, {} 1.0".format(sc_up, sub, bt, up, bt))
+        self.emit("  {} = select i1 {}, {} {}, {} 1.0".format(sc_down, sub, bt, down, bt))
+        self.emit("  {} = fmul {} {}, {}".format(xs, bt, src_reg, sc_up))
+        xi, sh, gi, y = (self.fresh() for _ in range(4))
+        self.emit("  {} = bitcast {} {} to {}".format(xi, bt, xs, it))
+        self.emit("  {} = lshr {} {}, 1".format(sh, it, xi))
+        self.emit("  {} = add {} {}, {}".format(gi, it, sh, magic))
+        self.emit("  {} = bitcast {} {} to {}".format(y, it, gi, bt))
+        for _ in range(iters):
+            q, s, y2 = self.fresh(), self.fresh(), self.fresh()
+            self.emit("  {} = fdiv {} {}, {}".format(q, bt, xs, y))
+            self.emit("  {} = fadd {} {}, {}".format(s, bt, y, q))
+            self.emit("  {} = fmul {} {}, 0.5".format(y2, bt, s))
+            y = y2
+        y_un = self.fresh()
+        self.emit("  {} = fmul {} {}, {}".format(y_un, bt, y, sc_down))
+        y = y_un
+        # Casos especiales como llvm.sqrt: +Inf → +Inf, ±0 → ±0, x<0 o NaN → NaN.
+        isinf, pos, zero, a, b = (self.fresh() for _ in range(5))
+        self.emit("  {} = fcmp oeq {} {}, {}".format(isinf, bt, src_reg, self.POS_INF))
+        self.emit("  {} = fcmp ogt {} {}, 0.0".format(pos, bt, src_reg))
+        self.emit("  {} = fcmp oeq {} {}, 0.0".format(zero, bt, src_reg))
+        self.emit("  {} = select i1 {}, {} {}, {} {}".format(a, isinf, bt, src_reg, bt, y))
+        self.emit("  {} = select i1 {}, {} {}, {} {}".format(b, zero, bt, src_reg, bt, self.NAN))
+        self.emit("  {} = select i1 {}, {} {}, {} {}".format(r, pos, bt, a, bt, b))
+        return r
+
+    # ----- Builtins -----
 
     @property
     def _lk(self):
@@ -417,15 +495,17 @@ class CodeGen:
         self.emit("  %kt_mean = fdiv {} {}, {}".format(bt, ksum, n_lit))
         # Paso 2: m2 y m4
         d2s, d4s = [], []
+        # Separador '_' obligatorio tras d2/d4: sin él, %kt_d2{i} con i=0 produce
+        # %kt_d20, que choca con %kt_d{i} para i=20 (IR inválido con n >= 21).
         for i in range(n):
             self.emit("  %kt_d{i} = {fsub} {bt} %kt_x{i}, %kt_mean".format(
                 i=i, bt=bt, fsub=self.FSUB))
-            self.emit("  %kt_d2{i} = {fmul} {bt} %kt_d{i}, %kt_d{i}".format(
+            self.emit("  %kt_d2_{i} = {fmul} {bt} %kt_d{i}, %kt_d{i}".format(
                 i=i, bt=bt, fmul=self.FMUL))
-            self.emit("  %kt_d4{i} = {fmul} {bt} %kt_d2{i}, %kt_d2{i}".format(
+            self.emit("  %kt_d4_{i} = {fmul} {bt} %kt_d2_{i}, %kt_d2_{i}".format(
                 i=i, bt=bt, fmul=self.FMUL))
-            d2s.append("%kt_d2{}".format(i))
-            d4s.append("%kt_d4{}".format(i))
+            d2s.append("%kt_d2_{}".format(i))
+            d4s.append("%kt_d4_{}".format(i))
         m2a = self._sum(d2s, lambda k: "%kt_m2a{}".format(k))
         m4a = self._sum(d4s, lambda k: "%kt_m4a{}".format(k))
         self.emit("  %kt_m2 = fdiv {} {}, {}".format(bt, m2a, n_lit))
@@ -459,9 +539,7 @@ class CodeGen:
             r, self.bt, self.pt, args[0], self.pt, args[1], mt, args[2]))
 
     def _ce_sqrt(self, r, args):
-        suf = fp_suffix(self.bt)
-        self.declares.add("declare {bt} @llvm.sqrt.{suf}({bt})".format(bt=self.bt, suf=suf))
-        self.emit("  {} = call {} @llvm.sqrt.{}({} {})".format(r, self.bt, suf, self.bt, args[0]))
+        self._sqrt(args[0], r)
 
     def _ce_abs(self, r, args):
         suf = fp_suffix(self.bt)
@@ -475,13 +553,9 @@ class CodeGen:
         self._ce_minmax(r, args, "minnum")
 
     def _ce_minmax(self, r, args, intr):
-        # CUSUM usa max(0, ...). llvm.maxnum/minnum: NaN-aware, = semántica Julia.
-        bt = self.bt
-        suf = fp_suffix(bt)
-        self.declares.add("declare {bt} @llvm.{intr}.{suf}({bt}, {bt})".format(
-            bt=bt, intr=intr, suf=suf))
-        self.emit("  {} = call {} @llvm.{}.{}({} {}, {} {})".format(
-            r, bt, intr, suf, bt, args[0], bt, args[1]))
+        # CUSUM usa max(0, ...). Semántica maxnum/minnum (NaN-aware, = Julia);
+        # ver _fminmax para la versión sin libm en targets sin instrucción nativa.
+        self._fminmax(args[0], args[1], "max" if intr == "maxnum" else "min", r)
 
     def _ce_rms(self, r, args):
         self.emit("  {} = call {} @rms({} {})".format(r, self.bt, self.pt, args[0]))
@@ -495,125 +569,101 @@ class CodeGen:
             return nb.max_n
         return NB_MAX
 
+    # ----- Vecindad: acceso acotado y sin saltos -----
+    #
+    # Contrato: el llamador pasa un buffer con n_neighbors vecinos. Las primitivas
+    # consideran n_eff = clamp(n_neighbors, 0, max) y NUNCA desreferencian el
+    # vecino i >= n_eff: el puntero se elige con select (cmov de enteros) entre
+    # &neighbors[i] y un vecino de RELLENO cuyo elem[0] es el neutro de la
+    # operación (0 para suma/voto, -Inf para max, +Inf para min). Así la
+    # iteración fuera de rango aporta el neutro sin necesitar un select de floats.
+    #
+    # Dos trampas medidas a -O3 (llvmlite/LLVM 22), por eso esta forma:
+    #  - Relleno como alloca: SROA reescribe load(select(p, alloca)) como salto
+    #    condicional (aarch64, Cortex-M4F). Se usan globales constantes.
+    #  - x86-64 no tiene cmov para registros SSE: un select de float con condición
+    #    ENTERA (icmp i < n_eff) se expande a saltos (15-21 por transición).
+    #    Ningún select de float aquí depende de un icmp: el voto usa uitofp del i1
+    #    y la media divide por max(n_eff, 1), elegido con un select de enteros.
+
+    _NB_FILL = {"zero": ("@vral_nb_zero", "0.0"),
+                "neginf": ("@vral_nb_neginf", "0xFFF0000000000000"),
+                "posinf": ("@vral_nb_posinf", "0x7FF0000000000000")}
+
+    def _emit_nb_prologue(self):
+        max_n = self._get_nb_max_n()
+        self.emit("  %nb_neg  = icmp slt i32 %n_neighbors, 0")
+        self.emit("  %nb_n0   = select i1 %nb_neg, i32 0, i32 %n_neighbors")
+        self.emit("  %nb_over = icmp sgt i32 %nb_n0, {}".format(max_n))
+        self.emit("  %nb_neff = select i1 %nb_over, i32 {}, i32 %nb_n0".format(max_n))
+
+    def _nb_fill_global(self, fill: str) -> str:
+        name, first = self._NB_FILL[fill]
+        bt, n = self.bt, self.n
+        elems = ", ".join("{} {}".format(bt, first if i == 0 else "0.0") for i in range(n))
+        self.declares.add("{} = internal constant {} [{}]".format(name, self.pt, elems))
+        return name
+
+    def _nb_score(self, i, fill: str = "zero"):
+        """(en_rango i1, score de elem[0]) del vecino i, sin leer fuera del buffer.
+        Fuera de rango, score = neutro de 'fill' (leído del vecino de relleno)."""
+        pt = self.pt
+        safe = self._nb_fill_global(fill)
+        inr, gep, ptr, val, score = (self.fresh() for _ in range(5))
+        self.emit("  {} = icmp slt i32 {}, %nb_neff".format(inr, i))
+        self.emit("  {} = getelementptr {}, {}* %neighbors, i32 {}".format(gep, pt, pt, i))
+        self.emit("  {} = select i1 {}, {pt}* {}, {pt}* {}".format(ptr, inr, gep, safe, pt=pt))
+        self.emit("  {} = load {}, {}* {}".format(val, pt, pt, ptr))
+        self.emit("  {} = extractvalue {} {}, 0".format(score, pt, val))
+        return inr, score
+
     def _ce_nb_count(self, r, args):
-        # Convierte i32 %n_neighbors (parámetro de @transition) a float.
+        # n_eff como float (n_neighbors recortado a [0, max]).
         # El verifier garantiza que la transition declare 'neighbors'.
-        self.emit("  {} = sitofp i32 %n_neighbors to {}".format(r, self.bt))
+        self.emit("  {} = sitofp i32 %nb_neff to {}".format(r, self.bt))
 
     def _ce_nb_vote(self, r, args):
-        # Cuenta vecinos cuyo elemento[0] >= threshold (args[0]).
-        # Bucle DESENROLLADO hasta NB_MAX (A_SYS: sin loops dinámicos).
-        # Iteraciones i >= n_neighbors contribuyen 0.0 (enmascaradas con select).
-        bt, pt = self.bt, self.pt
+        # Cuenta vecinos válidos cuyo elem[0] >= threshold (args[0]).
+        # Bucle DESENROLLADO hasta el max declarado (A_SYS: sin loops dinámicos).
+        bt = self.bt
         threshold = args[0]
         ones = []
-        for i in range(NB_MAX):
-            inr   = self.fresh()
-            ptr   = self.fresh()
-            val   = self.fresh()
-            score = self.fresh()
-            above = self.fresh()
-            both  = self.fresh()
-            one   = self.fresh()
-            self.emit("  {} = icmp ult i32 {}, %n_neighbors".format(inr, i))
-            self.emit("  {} = getelementptr {}, {}* %neighbors, i32 {}".format(ptr, pt, pt, i))
-            self.emit("  {} = load {}, {}* {}".format(val, pt, pt, ptr))
-            self.emit("  {} = extractvalue {} {}, 0".format(score, pt, val))
+        for i in range(self._get_nb_max_n()):
+            inr, score = self._nb_score(i, "zero")
+            above, both, one = (self.fresh() for _ in range(3))
             self.emit("  {} = fcmp oge {} {}, {}".format(above, bt, score, threshold))
             self.emit("  {} = and i1 {}, {}".format(both, inr, above))
-            self.emit("  {} = select i1 {}, {} 1.0, {} 0.0".format(one, both, bt, bt))
+            self.emit("  {} = uitofp i1 {} to {}".format(one, both, bt))   # 0.0 / 1.0
             ones.append(one)
         # Cada término es +0.0 o 1.0: sumar desde el primero da el mismo valor
         # exacto que sembrar en 0.0. Se devuelve el acumulador sin copia.
         return self._sum(ones)
 
-    def _ce_nb_max(self, r, args):
-        # Máximo de elem[0] sobre vecinos válidos. Inicializa con -Inf
-        # (neutral para maxnum); iteraciones fuera de rango se enmascaran con -Inf.
-        bt, pt = self.bt, self.pt
-        max_n = self._get_nb_max_n()
-        suf = fp_suffix(bt)
-        self.declares.add("declare {bt} @llvm.maxnum.{suf}({bt}, {bt})".format(
-            bt=bt, suf=suf))
-        NEG_INF = "0xFFF0000000000000"
-        acc = NEG_INF   # constante directa: sin 'fadd -Inf, 0.0'
-        for i in range(max_n):
-            inr     = self.fresh()
-            ptr     = self.fresh()
-            val     = self.fresh()
-            score   = self.fresh()
-            masked  = self.fresh()
-            new_acc = self.fresh()
-            self.emit("  {} = icmp ult i32 {}, %n_neighbors".format(inr, i))
-            self.emit("  {} = getelementptr {}, {}* %neighbors, i32 {}".format(
-                ptr, pt, pt, i))
-            self.emit("  {} = load {}, {}* {}".format(val, pt, pt, ptr))
-            self.emit("  {} = extractvalue {} {}, 0".format(score, pt, val))
-            self.emit("  {} = select i1 {}, {} {}, {} {}".format(
-                masked, inr, bt, score, bt, NEG_INF))
-            self.emit("  {} = call {} @llvm.maxnum.{}({} {}, {} {})".format(
-                new_acc, bt, suf, bt, acc, bt, masked))
-            acc = new_acc
+    def _nb_reduce(self, kind):
+        # max/min de elem[0] sobre vecinos válidos; -Inf/+Inf si n_eff = 0.
+        # El acumulador arranca en la constante (sin 'fadd ±Inf, 0.0').
+        fill, acc = ("neginf", self.NEG_INF) if kind == "max" else ("posinf", self.POS_INF)
+        for i in range(self._get_nb_max_n()):
+            _, score = self._nb_score(i, fill)
+            acc = self._fminmax(acc, score, kind)
         return acc
+
+    def _ce_nb_max(self, r, args):
+        return self._nb_reduce("max")
 
     def _ce_nb_min(self, r, args):
-        # Mínimo de elem[0] sobre vecinos válidos. Inicializa con +Inf
-        # (neutral para minnum); iteraciones fuera de rango se enmascaran con +Inf.
-        bt, pt = self.bt, self.pt
-        max_n = self._get_nb_max_n()
-        suf = fp_suffix(bt)
-        self.declares.add("declare {bt} @llvm.minnum.{suf}({bt}, {bt})".format(
-            bt=bt, suf=suf))
-        POS_INF = "0x7FF0000000000000"
-        acc = POS_INF   # constante directa: sin 'fadd +Inf, 0.0'
-        for i in range(max_n):
-            inr     = self.fresh()
-            ptr     = self.fresh()
-            val     = self.fresh()
-            score   = self.fresh()
-            masked  = self.fresh()
-            new_acc = self.fresh()
-            self.emit("  {} = icmp ult i32 {}, %n_neighbors".format(inr, i))
-            self.emit("  {} = getelementptr {}, {}* %neighbors, i32 {}".format(
-                ptr, pt, pt, i))
-            self.emit("  {} = load {}, {}* {}".format(val, pt, pt, ptr))
-            self.emit("  {} = extractvalue {} {}, 0".format(score, pt, val))
-            self.emit("  {} = select i1 {}, {} {}, {} {}".format(
-                masked, inr, bt, score, bt, POS_INF))
-            self.emit("  {} = call {} @llvm.minnum.{}({} {}, {} {})".format(
-                new_acc, bt, suf, bt, acc, bt, masked))
-            acc = new_acc
-        return acc
+        return self._nb_reduce("min")
 
     def _ce_nb_mean(self, r, args):
-        # Media de elem[0] sobre vecinos válidos. Suma con mask 0.0 para
-        # iteraciones inválidas, divide por n_neighbors. Devuelve 0.0 si n=0.
-        bt, pt = self.bt, self.pt
-        max_n = self._get_nb_max_n()
-        contributions = []
-        for i in range(max_n):
-            inr          = self.fresh()
-            ptr          = self.fresh()
-            val          = self.fresh()
-            score        = self.fresh()
-            contribution = self.fresh()
-            self.emit("  {} = icmp ult i32 {}, %n_neighbors".format(inr, i))
-            self.emit("  {} = getelementptr {}, {}* %neighbors, i32 {}".format(
-                ptr, pt, pt, i))
-            self.emit("  {} = load {}, {}* {}".format(val, pt, pt, ptr))
-            self.emit("  {} = extractvalue {} {}, 0".format(score, pt, val))
-            self.emit("  {} = select i1 {}, {} {}, {} 0.0".format(
-                contribution, inr, bt, score, bt))
-            contributions.append(contribution)
-        acc = self._sum(contributions)
-        count    = self.fresh()
-        is_zero  = self.fresh()
-        div_res  = self.fresh()
-        self.emit("  {} = sitofp i32 %n_neighbors to {}".format(count, bt))
-        self.emit("  {} = icmp eq i32 %n_neighbors, 0".format(is_zero))
-        self.emit("  {} = fdiv {} {}, {}".format(div_res, bt, acc, count))
-        self.emit("  {} = select i1 {}, {} 0.0, {} {}".format(
-            r, is_zero, bt, bt, div_res))
+        # Media de elem[0] sobre vecinos válidos (los de relleno aportan 0.0).
+        # Divide por max(n_eff, 1): con n_eff = 0 la suma es 0 y el resultado 0.0.
+        bt = self.bt
+        acc = self._sum([self._nb_score(i, "zero")[1] for i in range(self._get_nb_max_n())])
+        is_zero, denom_i, denom = self.fresh(), self.fresh(), self.fresh()
+        self.emit("  {} = icmp eq i32 %nb_neff, 0".format(is_zero))
+        self.emit("  {} = select i1 {}, i32 1, i32 %nb_neff".format(denom_i, is_zero))
+        self.emit("  {} = sitofp i32 {} to {}".format(denom, denom_i, bt))
+        self.emit("  {} = fdiv {} {}, {}".format(r, bt, acc, denom))
 
     def _emit_finiteness(self, func, arg):
         # nonfinite(x): true si x es NaN o ±Inf.  fcmp uge (fabs x), +Inf
@@ -666,6 +716,8 @@ class CodeGen:
             params.append("%StateType* %state_ptr")
         self.emit("define {}i8 @transition({}){} {{".format(self._lk, ", ".join(params), self._fa))
         self.emit("entry:")
+        if has_neighbors:
+            self._emit_nb_prologue()
         # Extraer TODOS los campos del modelo a registros %field_<name>
         # (sin asumir posiciones; mean/delta/inv_cov salen por nombre)
         for name, (idx, ftype) in self.model_fields.items():

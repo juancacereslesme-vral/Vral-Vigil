@@ -23,6 +23,8 @@ import threading
 import time
 import zipfile
 
+from typing import Optional
+
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
@@ -86,6 +88,21 @@ _IDENT_RE    = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 def _sanitize_log(log: str) -> str:
     """Elimina paths de tmpdir de mensajes de error antes de devolverlos al cliente."""
     return _TMP_PATH_RE.sub("<build>/", log)
+
+_MAX_ERROR_CHARS = 4000
+
+def _error_detail(log: str) -> str:
+    """Mensaje de error para el cliente: desde la primera línea 'vralc:' hasta el final.
+
+    Antes se filtraban solo las líneas que empiezan por 'vralc:', lo que dejaba
+    'vralc: error en clang:' sin el stderr de clang que va en las líneas siguientes.
+    """
+    lines = log.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.startswith("vralc:")), None)
+    detail = "\n".join(lines[start:]).strip() if start is not None else log.strip()
+    if len(detail) > _MAX_ERROR_CHARS:
+        detail = detail[:_MAX_ERROR_CHARS] + "\n... (truncado)"
+    return _sanitize_log(detail)
 
 # Pool acotado para compilaciones: max 4 en paralelo; tareas extra quedan en cola
 # interna del executor (no spawn ilimitado de threads ante ráfagas).
@@ -229,8 +246,7 @@ async def compile_endpoint(
             with _COMPILE_LOCK:
                 _COMPILE_SLOTS[0] -= 1
         if ret != 0:
-            errors = [l for l in log.splitlines() if l.startswith("vralc:")]
-            raise HTTPException(422, detail=_sanitize_log("\n".join(errors) or log))
+            raise HTTPException(422, detail=_error_detail(log))
 
         # Empaquetar en ZIP mientras tmpdir sigue vivo
         base     = os.path.splitext(out)[0]
@@ -302,8 +318,7 @@ async def ir_endpoint(
         except asyncio.TimeoutError:
             raise HTTPException(408, "IR generation timed out")
         if ret != 0:
-            errors = [l for l in ir.splitlines() if l.startswith("vralc:")]
-            raise HTTPException(422, detail=_sanitize_log("\n".join(errors) or ir))
+            raise HTTPException(422, detail=_error_detail(ir))
 
         return PlainTextResponse(ir)
 
@@ -430,6 +445,9 @@ async def calibrate_endpoint(
     verdict1: str = Form("NORMAL", description="Nombre veredicto 1"),
     verdict2: str = Form("ALERTA", description="Nombre veredicto 2"),
     robust: bool  = Form(False, description="Usar MCD robusto en vez de OAS (tolera ~30% datos contaminados)"),
+    arl0: float = Form(1e5, description="ARL0 objetivo: ticks medios entre falsas alarmas en control [100, 1e6]"),
+    k_sigma: float = Form(0.5, description="k = media + k_sigma·desvío del score en control [0, 5]"),
+    tick_period: Optional[float] = Form(None, description="Segundos por tick (solo para informar horas entre falsas alarmas)"),
 ):
     client_ip = request.client.host if request.client else "unknown"
     if not _check_rate_limit(client_ip):
@@ -448,6 +466,14 @@ async def calibrate_endpoint(
     if cal_frac + held_frac >= 1.0:
         raise HTTPException(400, "cal_frac + held_frac debe ser < 1.0 (actual: {:.2f})".format(
             cal_frac + held_frac))
+    # Tope 1e6 (no 1e7 como la CLI): el coste de la simulación crece con el ARL0
+    # objetivo y la API tiene _CALIBRATE_TIMEOUT.
+    if not (100 <= arl0 <= 1e6):
+        raise HTTPException(400, "arl0 debe estar en [100, 1e6]")
+    if not (0.0 <= k_sigma <= 5.0):
+        raise HTTPException(400, "k_sigma debe estar en [0, 5]")
+    if tick_period is not None and not (0 < tick_period <= 86400):
+        raise HTTPException(400, "tick_period debe estar en (0, 86400] segundos")
 
     content = await file.read()
     if len(content) > _MAX_CSV:
@@ -470,6 +496,9 @@ async def calibrate_endpoint(
             verdict1=verdict1,
             verdict2=verdict2,
             robust=robust,
+            arl0=arl0,
+            k_sigma=k_sigma,
+            tick_period=tick_period,
         )
 
         loop = asyncio.get_running_loop()

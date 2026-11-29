@@ -1,0 +1,17 @@
+VIGIL / CWRU 1797 RPM — ventana 1024 muestras a 12000 Hz (85.3 ms/tick)
+Ticks: cal=120 held=60 prueba=58 (operación normal)
+Objetivo de falsas alarmas: ARL0 = 1e+06 ticks = una cada 23.7 h (1.01 por día)
+  nota: el objetivo por defecto (una falsa alarma por semana) son 7.09e+06 ticks de 0.0853333 s; se usa el máximo calibrable, 1e6 ticks: una cada 23.7 h. Para espaciarlas más, decide sobre ticks más largos
+  3D: k=1.9745  h=9.6256  ARL0 simulado con ese h: empirical ≈ ∞, gaussian ≈ 1e+06 (error ±35%)
+  2D: k=1.7914  h=6.5342  ARL0 simulado con ese h: empirical ≈ ∞, gaussian ≈ 1e+06 (error ±35%)
+
+Primera alarma por fallo (tick; 0 = la primera ventana, cada tick son 85 ms):
+DominioFalsas alarmas en prueba  IR_0.007    IR_0.021    OR_0.007    Ball_0.007  
+3D     0/58 ticks (4.9 s)        0           0           0           0           
+2D     0/58 ticks (4.9 s)        0           0           0           0           
+(ticks por archivo de fallo: IR_0.007=118, IR_0.021=238, OR_0.007=119, Ball_0.007=119)
+
+Lectura: la tasa de falsas alarmas la fija el ARL0 calibrado (simulado). Los 58 ticks de
+prueba solo detectarían un error grosero: no validan por sí solos un ARL0 de 1e+06 ticks.
+Latencia del kernel: ver docs/BENCHMARK.md (ctypes desde Python no la mide).
+Datos: CWRU Bearing Data Center (Case Western Reserve University).

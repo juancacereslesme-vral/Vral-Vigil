@@ -27,10 +27,16 @@ SPEC_2D  = VIGIL / "motor_health_cwru.vral"
 SO_2D    = VIGIL / "motor_health_cwru.so"
 
 WINDOW = 1024
+FS     = 12000                 # Hz (CWRU drive end, 12k)
+TICK_PERIOD = WINDOW / FS      # s por tick (~85 ms)
 DECAY  = 0.99
+K_SIGMA = 0.5                  # k = media + K_SIGMA·desvío del score en control
 N_CAL  = 120   # ticks de calibración
 N_HELD = 60    # ticks para h (held-out)
 SEED   = 42
+
+sys.path.insert(0, str(ROOT / "vralc" / "src"))
+import calibrate as _vcal      # noqa: E402  (calibrador de vralc: regla única de h)
 
 # ── Archivos CWRU requeridos ──────────────────────────────────────────────────
 # (nombre_local, url_cwru, descripción)
@@ -168,19 +174,29 @@ def mahal(x, mean, inv_cov):
     d = x.astype(np.float64) - mean
     return math.sqrt(max(0.0, float(d @ inv_cov @ d)))
 
-def calibrate(cal: np.ndarray, held: np.ndarray):
+def calibrate(cal: np.ndarray, held: np.ndarray, false_alarm_every_s=None):
+    """mean/Σ⁻¹ (OAS) sobre cal y (k, h) con el calibrador de vralc: h para un
+    objetivo de falsas alarmas en tiempo (por defecto, una por semana; con
+    ticks de 85 ms no es alcanzable y queda en el máximo calibrable, 1e6 ticks).
+
+    Antes este script tenía su propia regla (k = media/2, h = percentil 99.9
+    de la trayectoria CUSUM del held-out). Con ella k quedaba por debajo de la
+    media del score en control y el ARL0 real era del orden del held-out
+    (~60 ticks, una falsa alarma cada ~5 s): el "FPR 0.00 %" sobre 58 ticks de
+    prueba no decía nada sobre la tasa de falsas alarmas en operación."""
     mean = cal.mean(axis=0).astype(np.float64)
     inv_cov = _oas_invcov(cal)
     scores = np.array([mahal(x, mean, inv_cov) for x in held])
-    k = float(scores.mean() / 2.0)
-    S = 0.0; vals = []
-    for s in scores:
-        S = max(0.0, DECAY * S + s - k); vals.append(S)
-    rng = np.random.default_rng(SEED)
-    bs = [float(np.percentile(rng.choice(vals, size=len(vals), replace=True), 99.9))
-          for _ in range(2000)]
-    h = float(np.percentile(vals, 99.9))
-    return mean, inv_cov, k, h, float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))
+    arl0, source, note = _vcal.resolve_arl0(false_alarm_every_s=false_alarm_every_s,
+                                            tick_period=TICK_PERIOD)
+    cus = _vcal._calibrate_cusum(scores, DECAY, len(cal), cal.shape[1], arl0, K_SIGMA)
+    info = {
+        "arl0_target": arl0, "arl0_source": source, "arl0_note": note,
+        "arl0_estimate": {m: v["arl0_at_h"] for m, v in cus["per_model"].items()},
+        "arl0_rel_error": cus["arl0_rel_error"],
+        "hours_between_false_alarms": arl0 * TICK_PERIOD / 3600.0,
+    }
+    return mean, inv_cov, cus["k"], cus["h"], info
 
 
 # ── .so ───────────────────────────────────────────────────────────────────────
@@ -220,7 +236,9 @@ def run_fpr(fn, ticks, mean, inv_cov, k, h):
         v = fn(arr(tick), arr(mean_f32), arr(inv_flat),
                ctypes.c_float(k), ctypes.c_float(h),
                ctypes.c_float(DECAY), state)
-        if v == 2: fa += 1
+        if v == 2:
+            fa += 1
+            state[0] = 0.0   # el llamador reinicia el CUSUM tras atender la alarma
     return fa, len(ticks)
 
 def first_alarm(fn, ticks, mean, inv_cov, k, h):
@@ -234,31 +252,25 @@ def first_alarm(fn, ticks, mean, inv_cov, k, h):
         if v == 2: return i
     return None
 
-def bench_ns(fn, ticks, mean, inv_cov, k, h, rounds=7, n=100_000):
-    inv_flat = inv_cov.astype(np.float32).flatten()
-    mean_f32 = mean.astype(np.float32)
-    tick = ticks[0]
-    times = []
-    for _ in range(rounds):
-        state = (ctypes.c_float * 1)(0.0)
-        t0 = time.perf_counter_ns()
-        for _ in range(n):
-            fn(arr(tick), arr(mean_f32), arr(inv_flat),
-               ctypes.c_float(k), ctypes.c_float(h),
-               ctypes.c_float(DECAY), state)
-        times.append((time.perf_counter_ns() - t0) / n)
-    times.sort()
-    return times[rounds // 2]
-
-
 # ── Main ──────────────────────────────────────────────────────────────────────
+
+def _fmt_tick(v):
+    return "none" if v is None else ("?" if v == "?" else str(v))
+
 
 def main():
     ap = argparse.ArgumentParser(description="Reproduce tabla de resultados VIGIL/CWRU")
     ap.add_argument("--data-dir", default=str(VIGIL / "data"), help="directorio con .npz (o .mat)")
     ap.add_argument("--download", action="store_true", help="descargar .mat de CWRU si faltan")
+    ap.add_argument("--false-alarm-every", default=None, metavar="DURACIÓN",
+                    help="objetivo de falsas alarmas (ej: 24h); por defecto una por semana, "
+                         "recortado al máximo calibrable con ticks de 85 ms")
+    ap.add_argument("--lib-3d", default=None, help="librería ya compilada del dominio 3D (salta vralc)")
+    ap.add_argument("--lib-2d", default=None, help="librería ya compilada del dominio 2D (salta vralc)")
+    ap.add_argument("--out", default=None, help="guardar también la tabla en este archivo")
     args = ap.parse_args()
     data_dir = pathlib.Path(args.data_dir)
+    fa_every = _vcal.parse_duration(args.false_alarm_every) if args.false_alarm_every else None
 
     if args.download:
         print("Descargando datos CWRU …")
@@ -275,63 +287,68 @@ def main():
         print("Usa --download para descargarlos, o --data-dir para apuntar a otro directorio.")
         sys.exit(1)
 
-    print("\n=== Compilando specs VRAL ===")
-    compile_so(SPEC_3D, SO_3D); print(f"  {SPEC_3D.name} → {SO_3D.name} OK")
-    compile_so(SPEC_2D, SO_2D); print(f"  {SPEC_2D.name} → {SO_2D.name} OK")
+    so3, so2 = pathlib.Path(args.lib_3d or SO_3D), pathlib.Path(args.lib_2d or SO_2D)
+    if not (args.lib_3d and args.lib_2d):
+        print("\n=== Compilando specs VRAL ===")
+        compile_so(SPEC_3D, SO_3D); print(f"  {SPEC_3D.name} → {SO_3D.name} OK")
+        compile_so(SPEC_2D, SO_2D); print(f"  {SPEC_2D.name} → {SO_2D.name} OK")
+    fn3 = load_lib_3d(so3)
+    fn2 = load_lib_2d(so2)
 
-    fn3 = load_lib_3d(SO_3D)
-    fn2 = load_lib_2d(SO_2D)
-
-    print("\n=== Calibrando (semilla fija = {}) ===".format(SEED))
     normal_npz = data_dir / "normal_1797.npz"
     ticks_n3 = load_ticks_3d(normal_npz); ticks_n2 = load_ticks_2d(normal_npz)
+    mean3, ivc3, k3, h3, info3 = calibrate(ticks_n3[:N_CAL], ticks_n3[N_CAL:N_CAL+N_HELD], fa_every)
+    mean2, ivc2, k2, h2, info2 = calibrate(ticks_n2[:N_CAL], ticks_n2[N_CAL:N_CAL+N_HELD], fa_every)
 
-    mean3, ivc3, k3, h3, h3_lo, h3_hi = calibrate(ticks_n3[:N_CAL], ticks_n3[N_CAL:N_CAL+N_HELD])
-    mean2, ivc2, k2, h2, h2_lo, h2_hi = calibrate(ticks_n2[:N_CAL], ticks_n2[N_CAL:N_CAL+N_HELD])
-    print(f"  3D: k={k3:.4f}  h={h3:.4f} [{h3_lo:.2f}, {h3_hi:.2f}]")
-    print(f"  2D: k={k2:.4f}  h={h2:.4f} [{h2_lo:.2f}, {h2_hi:.2f}]")
+    lines = []
+    def out(s=""):
+        print(s); lines.append(s)
 
+    hrs = info3["hours_between_false_alarms"]
+    out("VIGIL / CWRU 1797 RPM — ventana {} muestras a {} Hz ({:.1f} ms/tick)".format(
+        WINDOW, FS, TICK_PERIOD * 1000))
+    out("Ticks: cal={} held={} prueba={} (operación normal)".format(
+        N_CAL, N_HELD, len(ticks_n3) - N_CAL - N_HELD))
+    out("Objetivo de falsas alarmas: ARL0 = {:.3g} ticks = una cada {:.1f} h ({:.2f} por día)".format(
+        info3["arl0_target"], hrs, 24.0 / hrs))
+    if info3["arl0_note"]:
+        out("  nota: " + info3["arl0_note"])
+    for name, (k, h, info) in (("3D", (k3, h3, info3)), ("2D", (k2, h2, info2))):
+        est = ", ".join("{} ≈ {}".format(m.split("_")[0], "∞" if math.isinf(v) else "{:.3g}".format(v))
+                        for m, v in info["arl0_estimate"].items())
+        out("  {}: k={:.4f}  h={:.4f}  ARL0 simulado con ese h: {} (error ±{:.0%})".format(
+            name, k, h, est, info["arl0_rel_error"]))
+
+    faults = [("IR_0.007", "ir007_1797.npz"), ("IR_0.021", "ir021_1797.npz"),
+              ("OR_0.007", "or007_1797.npz"), ("Ball_0.007", "ball007_1797.npz")]
     fpr_ticks3 = ticks_n3[N_CAL+N_HELD:]
     fpr_ticks2 = ticks_n2[N_CAL+N_HELD:]
-
-    print("\n=== Evaluando ===")
-    rows = []
-    faults = [
-        ("IR_0.007", "ir007_1797.npz"),
-        ("IR_0.021", "ir021_1797.npz"),
-        ("OR_0.007", "or007_1797.npz"),
-        ("Ball_0.007", "ball007_1797.npz"),
-    ]
-
     fa3, n3 = run_fpr(fn3, fpr_ticks3, mean3, ivc3, k3, h3)
     fa2, n2 = run_fpr(fn2, fpr_ticks2, mean2, ivc2, k2, h2)
-    ns3 = bench_ns(fn3, ticks_n3[:1], mean3, ivc3, k3, h3)
-    ns2 = bench_ns(fn2, ticks_n2[:1], mean2, ivc2, k2, h2)
-
-    print(f"\n{'Dominio':<6} {'FPR':<10} {'IR_7':<8} {'IR_21':<8} {'OR_7':<8} {'Ball_7':<8} {'ns/tick':<10} {'bytes'}")
-    print("-" * 72)
-
-    alarms3 = {}; alarms2 = {}
+    alarms3, alarms2, nticks = {}, {}, {}
     for label, npz_name in faults:
-        npz = data_dir / npz_name
-        if npz.exists():
-            t3 = load_ticks_3d(npz); t2 = load_ticks_2d(npz)
-            alarms3[label] = first_alarm(fn3, t3, mean3, ivc3, k3, h3)
-            alarms2[label] = first_alarm(fn2, t2, mean2, ivc2, k2, h2)
-        else:
-            alarms3[label] = alarms2[label] = "?"
+        t3 = load_ticks_3d(data_dir / npz_name); t2 = load_ticks_2d(data_dir / npz_name)
+        alarms3[label] = first_alarm(fn3, t3, mean3, ivc3, k3, h3)
+        alarms2[label] = first_alarm(fn2, t2, mean2, ivc2, k2, h2)
+        nticks[label] = len(t3)
 
-    def fmt(v): return str(v) if v is not None else "none"
-    labels = ["IR_0.007", "IR_0.021", "OR_0.007", "Ball_0.007"]
-    print(f"{'3D':<6} {fa3}/{n3}={fa3/n3*100:.2f}%  {fmt(alarms3.get('IR_0.007','?')):<8} "
-          f"{fmt(alarms3.get('IR_0.021','?')):<8} {fmt(alarms3.get('OR_0.007','?')):<8} "
-          f"{fmt(alarms3.get('Ball_0.007','?')):<8} {ns3:.1f} ns    64 B")
-    print(f"{'2D':<6} {fa2}/{n2}={fa2/n2*100:.2f}%  {fmt(alarms2.get('IR_0.007','?')):<8} "
-          f"{fmt(alarms2.get('IR_0.021','?')):<8} {fmt(alarms2.get('OR_0.007','?')):<8} "
-          f"{fmt(alarms2.get('Ball_0.007','?')):<8} {ns2:.1f} ns    40 B")
-
-    print(f"\nReferencia paper: 3D FPR=0.00%, alarmas en tick 0; 2D FPR=1.72%")
-    print("Script reproducible. Datos: CWRU Case Western Reserve University Bearing Data Center.")
+    out()
+    out("Primera alarma por fallo (tick; 0 = la primera ventana, cada tick son {:.0f} ms):".format(
+        TICK_PERIOD * 1000))
+    out("{:<7}{:<26}".format("Dominio", "Falsas alarmas en prueba") +
+        "".join("{:<12}".format(l) for l, _ in faults))
+    for name, fa, n, al in (("3D", fa3, n3, alarms3), ("2D", fa2, n2, alarms2)):
+        out("{:<7}{:<26}".format(name, "{}/{} ticks ({:.1f} s)".format(fa, n, n * TICK_PERIOD)) +
+            "".join("{:<12}".format(_fmt_tick(al[l])) for l, _ in faults))
+    out("(ticks por archivo de fallo: " + ", ".join("{}={}".format(l, nticks[l]) for l, _ in faults) + ")")
+    out()
+    out("Lectura: la tasa de falsas alarmas la fija el ARL0 calibrado (simulado). Los {} ticks de".format(n3))
+    out("prueba solo detectarían un error grosero: no validan por sí solos un ARL0 de {:.3g} ticks.".format(
+        info3["arl0_target"]))
+    out("Latencia del kernel: ver docs/BENCHMARK.md (ctypes desde Python no la mide).")
+    out("Datos: CWRU Bearing Data Center (Case Western Reserve University).")
+    if args.out:
+        pathlib.Path(args.out).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 if __name__ == "__main__":
     main()

@@ -52,6 +52,8 @@ medición: los runners compartidos dan números con ruido.
 
 ## Resultados
 
+### Xeon dedicado, IR anterior
+
 **Máquina:** DigitalOcean CPU-Optimized (CPU dedicada), Intel Xeon Platinum
 8280, Ubuntu 24.04, clang 23.1.6, rustc 1.100.1 (LLVM 23.1.5), 28-11-2026.
 Mediana de cada corrida, 3 corridas; el IQR dentro de cada corrida fue < 1 %.
@@ -61,8 +63,8 @@ Mediana de cada corrida, 3 corridas; el IQR dentro de cada corrida fue < 1 %.
 > declaraba `target-cpu`/`target-features`. La última fila es ese IR editado a
 > mano con `contract nsz` y los atributos de CPU, que es lo que `vralc` emite
 > ahora con `--cpu native --fp-contract` (ya sin las sumas `+0.0`, que no
-> necesitan `nsz`). Las cifras con el compilador actual están pendientes de
-> volver a correr `run.sh`.
+> necesitan `nsz`). Las cifras con el compilador actual están en la sección
+> siguiente, medidas en otra CPU; en el Xeon dedicado no se han repetido.
 
 | Kernel | `.so` (dlopen) | Estático | LTO |
 |---|---|---|---|
@@ -71,6 +73,31 @@ Mediana de cada corrida, 3 corridas; el IQR dentro de cada corrida fue < 1 %.
 | Rust | 6.65–6.72 ns (1.18–1.19×) | 6.73–6.87 ns (1.17–1.18×) | 6.41–6.47 ns (1.12–1.14×) |
 | Rust + `mul_add` | 5.77–5.85 ns (1.03×) | 5.70–5.77 ns (0.99–1.00×) | 5.65–5.73 ns (1.00–1.01×) |
 | VRAL IR + `contract nsz` + atributos de CPU | — | — | 5.93–5.98 ns (1.05×) |
+
+### Con el compilador actual (runner de CI)
+
+Primera corrida con el `vralc` actual (sin sumas `+0.0`, `--cpu native`), en
+el job `bench-xlang` de CI
+([run 46208303191](https://github.com/juancacereslesme-vral/Vral-Vigil/actions/runs/46208303191)):
+AMD EPYC 7763 en un runner **compartido**, clang 23.1.6, rustc 1.100.1 (LLVM
+23), **una sola corrida**. El IQR dentro de la corrida fue < 0,5 %, pero en un
+runner compartido eso no descarta ruido entre corridas. LTO inlineó los cuatro
+kernels en ambas variantes (0 llamadas).
+
+| Kernel | `.so` (dlopen) | Estático | LTO |
+|---|---|---|---|
+| C (`-fno-math-errno`) | 4.80 ns | 4.79 ns | 2.38 ns |
+| VRAL | 5.44 ns (1.13×) | 5.39 ns (1.12×) | 2.89 ns (1.22×) |
+| VRAL+contract | 4.79 ns (1.00×) | 4.79 ns (1.00×) | 2.59 ns (1.09×) |
+| Rust | 5.44 ns (1.13×) | 5.38–5.39 ns (1.12–1.13×) | 2.90 ns (1.21–1.22×) |
+| Rust + `mul_add` | 4.84–4.85 ns (1.01×) | 4.70–4.71 ns (0.98×) | 2.38–2.39 ns (1.00×) |
+
+- **VRAL sin FMA ahora iguala a Rust sin FMA** en los tres modos: las sumas
+  `+0.0` eran todo lo que los separaba.
+- **VRAL con `--fp-contract` iguala al C** como `.so` y en estático. Inlineado
+  por LTO queda a 1.09×; esa diferencia no se analizó.
+- En esta CPU, inlinear sí importa: LTO reduce el tick de ~4.8 a ~2.4 ns,
+  mientras que en el Xeon apenas cambiaba.
 
 ## Qué explica las diferencias
 

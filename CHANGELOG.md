@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- **Validación preregistrada en NASA IMS (degradación hasta el fallo).** El
+  protocolo (`vigil/experiment/PREREGISTRO_IMS.md`) se publicó antes de
+  descargar los datos.
+  - **Resultado: FRACASO del criterio de falsas alarmas.** Con 24 h de
+    referencia y una falsa alarma cada 30 días como objetivo: 6094 alarmas
+    tick a tick en rodamientos sanos frente a ~7 esperadas. Media + 3σ y T²
+    de Hotelling fallan igual o peor.
+  - **Detección.** Avisa 72 h antes en el único fallo limpio (ensayo 2). Las
+    "detecciones" del ensayo 1 se deben a una parada de 6 días de la
+    grabación tras la que todos los rodamientos cambian de nivel.
+  - **Exploratorio, posterior:** contando episodios, 14 en sanos (~1 cada 15
+    días por rodamiento); restando el modo común del eje, una detección
+    plausible 54 h antes en el ensayo 3.
+
+  `vigil/experiment/resultados_ims.md`, `ims_validation.py`,
+  `ims_exploratory.py`. README y landing lo recogen como limitación.
+- **Demo Cortex-M4F en QEMU con datos reales** (`examples/firmware/qemu_cortex_m4/`).
+  - Variables (RMS, log-curtosis) calculadas en el MCU.
+  - El kernel de VRAL compilado para `thumbv7em-none-eabihf` (192 bytes, 41
+    instrucciones, sin saltos) reproduce los 840 veredictos de la `.so` de
+    Linux en el ensayo 2 de IMS.
+
 ## v0.4.0 — 2026-11-29
 
 **Compatibilidad:**

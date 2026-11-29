@@ -1,0 +1,16 @@
+Ensayo 1: 2156 capturas, 34.5 días, carpeta /root/ims/raw/1st_test
+Ensayo 2: 984 capturas, 6.8 días, carpeta /root/ims/raw/2nd_test
+Ensayo 3: 6324 capturas, 44.7 días, carpeta /root/ims/raw/4th_test/txt
+
+== Rodamientos que fallan: primera alarma (h desde el inicio) / antelación (h) ==
+E1-R3 (pista interior) | VRAL: 170.6 / 657.0 | B1 media+3σ RMS: 170.6 / 657.0 | B2 T² Hotelling: 170.6 / 657.0 | B3 Isolation Forest: 208.1 / 619.5
+E1-R4 (elemento rodante) | VRAL: 204.9 / 622.7 | B1 media+3σ RMS: 219.9 / 607.6 | B2 T² Hotelling: 210.1 / 617.5 | B3 Isolation Forest: 714.5 / 113.1
+E2-R1 (pista exterior) | VRAL: 91.5 / 72.3 | B1 media+3σ RMS: 85.3 / 78.5 | B2 T² Hotelling: 88.8 / 75.0 | B3 Isolation Forest: 107.8 / 56.0
+E3-R3 (pista exterior) | VRAL: 43.8 / 1029.5 | B1 media+3σ RMS: 760.1 / 313.2 | B2 T² Hotelling: 63.9 / 1009.3 | B3 Isolation Forest: 1048.4 / 24.8
+
+== Rodamientos sanos: alarmas (alarmas/día) ==
+VRAL                    6094 alarmas en 203.4 días-rodamiento (29.964/día)
+B1 media+3σ RMS         5251 alarmas en 203.4 días-rodamiento (25.819/día)
+B2 T² Hotelling        17150 alarmas en 203.4 días-rodamiento (84.327/día)
+B3 Isolation Forest      136 alarmas en 203.4 días-rodamiento (0.669/día)
+Esperadas con el objetivo de VRAL (1 cada 30 días): 6.8

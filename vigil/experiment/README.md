@@ -1,5 +1,11 @@
 # Experimentos VIGIL
 
+**Degradación hasta el fallo (NASA IMS), preregistrado:**
+[`PREREGISTRO_IMS.md`](PREREGISTRO_IMS.md) → [`resultados_ims.md`](resultados_ims.md)
+(`ims_validation.py`). Detecta el fallo limpio del ensayo 2 con 72 h de
+antelación, pero no cumple el criterio de falsas alarmas. El análisis
+exploratorio posterior está en `ims_exploratory.py`.
+
 **Resultados vigentes:** [`resultados_reproduce.txt`](resultados_reproduce.txt),
 generado por `python3 vigil/reproduce.py --download --out ...` con el
 calibrador de `vralc` (h para un objetivo de falsas alarmas en tiempo; con

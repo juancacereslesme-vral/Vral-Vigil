@@ -140,6 +140,32 @@ recording. Two caveats:
   regime. That result was measured with the earlier calibration rule and
   has not been re-run yet.
 
+### Run-to-failure check: NASA IMS (pre-registered, failed)
+
+On the NASA IMS run-to-failure bearings, the protocol was published before
+the data was downloaded
+([`vigil/experiment/PREREGISTRO_IMS.md`](vigil/experiment/PREREGISTRO_IMS.md)).
+It used a 24 h baseline and a target of one false alarm per 30 days.
+
+- **Detection.** The detector warned **72 h before the end** on the one
+  clean failure (test 2), comparable to a mean + 3σ RMS threshold (78 h)
+  and earlier than Isolation Forest (56 h).
+- **False alarms.** The pre-registered criterion **failed**: 6094 per-tick
+  alarms on healthy bearings against ~7 expected. Mean + 3σ and Hotelling
+  T² failed as badly or worse.
+- **Cause.** The healthy signal drifts over weeks, and test 1 has
+  multi-day recording stops after which every bearing shifts at once. The
+  CUSUM's in-control assumption does not hold beyond the 24 h baseline.
+- **Exploratory, not confirmatory.** Counted as latched episodes, the
+  alarms drop to 14 (~1 every 15 days per bearing). Removing the
+  common-mode (each bearing minus the median of its shaft) turns a drift
+  alarm in test 3 into a plausible detection 54 h before failure.
+
+Details:
+[`vigil/experiment/resultados_ims.md`](vigil/experiment/resultados_ims.md).
+The same kernel, compiled for Cortex-M4F, reproduces every verdict in
+QEMU ([`examples/firmware/qemu_cortex_m4/`](examples/firmware/qemu_cortex_m4/)).
+
 Kernel speed is in [`docs/BENCHMARK.md`](docs/BENCHMARK.md). With
 `--fp-contract` it matches hand-written C; in the default strict-IEEE mode
 it is 1.13× (a few ns per tick on x86-64).

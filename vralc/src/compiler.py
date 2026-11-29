@@ -24,6 +24,7 @@ from parser      import parse_source, parse_source_multi, ParseError
 from verifier    import verify, VerifierError
 from codegen     import generate, CodegenError, validate_cpu, validate_features
 from header_gen  import generate_header
+import alarm as _alarm
 
 # Flags extra de clang por target (FPU, ABI, march, etc.)
 TARGET_EXTRA_FLAGS = {
@@ -124,6 +125,14 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
             source = f.read()
     except FileNotFoundError:
         print("vralc: archivo no encontrado: {}".format(source_path))
+        return 1
+
+    # Paso 1b: un bloque `alarm` se traduce al núcleo (docs/ALARM.md); a partir
+    # de aquí el pipeline es el mismo que para cualquier dominio.
+    try:
+        source = _alarm.desugar(source)
+    except _alarm.AlarmError as e:
+        print("vralc: alarm: {}".format(e))
         return 1
 
     # Paso 2: lexer + parser (soporta uno o múltiples dominios)
@@ -301,7 +310,28 @@ def main():
         print("                     fmul). Más rápido en CPUs con FMA, pero cambia el redondeo")
         print("                     y rompe la igualdad bit a bit con targets sin FMA")
         print("                     (Cortex-M0+, RV32IMC). Ver docs/AXIOMS.md.")
+        print("  --emit-core        bloque alarm: imprimir su traducción al núcleo y salir")
         print("  -h                 esta ayuda")
+        return 0
+
+    if "--emit-core" in args:
+        rest = [x for x in args if x != "--emit-core"]
+        if len(rest) != 1:
+            print("vralc: --emit-core se usa solo con el archivo fuente")
+            return 1
+        try:
+            with open(rest[0], "r", encoding="utf-8") as f:
+                text = f.read()
+            if not _alarm.is_alarm_source(text):
+                print("vralc: --emit-core es para bloques alarm; este archivo ya es del núcleo")
+                return 1
+            print(_alarm.to_core(_alarm.parse_alarm(text)), end="")
+        except FileNotFoundError:
+            print("vralc: archivo no encontrado: {}".format(rest[0]))
+            return 1
+        except _alarm.AlarmError as e:
+            print("vralc: alarm: {}".format(e))
+            return 1
         return 0
 
     emit_ir  = "--emit-ir"  in args

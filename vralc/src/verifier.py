@@ -331,6 +331,17 @@ class Verifier:
             if rule.condition is not None:
                 self.check_expr_node_no_syscalls(rule.condition)
 
+    @staticmethod
+    def _is_bool_expr(e):
+        if isinstance(e, ExprBool):
+            return True
+        if isinstance(e, ExprBinOp):
+            return e.op in ("<", ">", "<=", ">=", "==", "!=")
+        if isinstance(e, ExprCall):
+            spec = INTRINSICS.get(e.func)
+            return spec is not None and spec.returns_bool
+        return False
+
     def check_expr_node_no_syscalls(self, expr):
         # Axioma A_SYS: ninguna expresión puede llamar funciones
         # fuera de las builtins permitidas
@@ -345,6 +356,9 @@ class Verifier:
                 if expected is not None and len(expr.args) != expected:
                     self.error("'{}' espera {} argumento(s), recibió {}".format(
                         expr.func, expected, len(expr.args)))
+                elif expr.func == "ind" and not self._is_bool_expr(expr.args[0]):
+                    self.error("'ind' espera una comparación (a < b, a > b, ...), true/false "
+                               "o un intrínseco booleano (nonfinite, anynonfinite)")
             for arg in expr.args:
                 self.check_expr_node_no_syscalls(arg)
         elif isinstance(expr, ExprBinOp):

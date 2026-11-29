@@ -11,8 +11,11 @@
 python3 vralc/tools/verify_axioms.py
 ```
 
-Se verifican dos specs × cinco targets: una de referencia (Mahalanobis + CUSUM)
-y una con vecindad (`nb_*`, `min`/`max`/`sqrt`).
+Se verifican tres specs × cinco targets:
+- una de referencia (Mahalanobis + CUSUM);
+- una con vecindad (`nb_*`, `min`/`max`/`sqrt`);
+- el ejemplo del bloque `alarm` traducido al núcleo (`ind`, `min`/`max`,
+  división; ver [`ALARM.md`](ALARM.md)).
 
 ## Cómo los sostiene el codegen
 

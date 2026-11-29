@@ -49,6 +49,12 @@ INTRINSICS = {s.name: s for s in [
     IntrinsicSpec("min",          2),
     IntrinsicSpec("nonfinite",    1, returns_bool=True),
     IntrinsicSpec("anynonfinite", 1, returns_bool=True),
+    # ind(cond) -> 1.0 si la condición se cumple, 0.0 si no (NaN en una
+    # comparación ordenada = no se cumple). El argumento debe ser una
+    # comparación, true/false o un intrínseco booleano (lo comprueba el
+    # verifier). Es uitofp del i1, sin select de floats: el mismo patrón que
+    # nb_vote, sin saltos. Lo usa el bloque `alarm` (vralc/src/alarm.py).
+    IntrinsicSpec("ind",          1),
     # Reducción de vecindad (consenso cross-dominio). Solo válidas en
     # 'transition c neighbors'. El codegen emite IR inline sin @define helper
     # (acceden %neighbors/%n_neighbors del scope de @transition).

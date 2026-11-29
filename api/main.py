@@ -373,9 +373,11 @@ async def c_endpoint(
         from parser   import parse_source_multi, ParseError  # noqa
         from verifier import verify, VerifierError           # noqa
 
+        from alarm    import desugar, AlarmError             # noqa
+
         try:
-            programs = parse_source_multi(text, src)
-        except (LexerError, ParseError) as e:
+            programs = parse_source_multi(desugar(text), src)
+        except (LexerError, ParseError, AlarmError) as e:
             raise HTTPException(422, detail="vralc: {}".format(e))
 
         for prog in programs:
@@ -428,9 +430,11 @@ async def test_endpoint(
         from parser   import parse_source_multi, ParseError  # noqa
         from verifier import verify, VerifierError           # noqa
 
+        from alarm    import desugar, AlarmError             # noqa
+
         try:
-            programs = parse_source_multi(text, src)
-        except (LexerError, ParseError) as e:
+            programs = parse_source_multi(desugar(text), src)
+        except (LexerError, ParseError, AlarmError) as e:
             raise HTTPException(422, detail="vralc: {}".format(e))
 
         for prog in programs:

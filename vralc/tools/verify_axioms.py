@@ -16,7 +16,6 @@ A3: sin saltos condicionales dentro de la función de transición (hot path)
 import os, sys, re, subprocess, tempfile, shutil
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from compiler import compile_vral
 
 # ── Spec de referencia mínimo ─────────────────────────────────────────────
 
@@ -69,7 +68,7 @@ _A2_FORBIDDEN = re.compile(
 
 # Saltos condicionales por arquitectura (en el disassembly de llvm-objdump)
 _COND_JUMP = {
-    "x86-64-linux":  re.compile(r'\bj[a-z]{1,4}\b(?!mp)'),   # je, jne, jl, jg... (no jmp)
+    "x86-64-linux":  re.compile(r'\bj(?!mp)[a-z]{1,4}\b'),   # je, jne, jl, jg... (no jmp)
     "arm64-linux":   re.compile(r'\tb\.(eq|ne|lt|gt|le|ge|lo|hi|ls|hs|mi|pl|vs|vc)\b'),
     "cortex-m4f":    re.compile(r'\bb(eq|ne|lt|gt|le|ge|lo|hi|ls|hs|mi|pl|vs|vc)\b'),
     "cortex-m0plus": re.compile(r'\bb(eq|ne|lt|gt|le|ge|lo|hi|ls|hs|mi|pl|vs|vc)\b'),
@@ -84,14 +83,32 @@ def check_toolchain(target: str) -> bool:
     return shutil.which("llvm-objdump") is not None
 
 def compile_to_obj(spec_src: str, triple: str, outdir: str) -> str | None:
-    spec_path = os.path.join(outdir, "ref.vral")
-    obj_path  = os.path.join(outdir, "ref.o")
-    with open(spec_path, "w") as f:
-        f.write(spec_src)
-    rc = compile_vral(spec_path, emit_lib=False, output_path=obj_path, target=triple)
-    if rc != 0:
+    """IR de librería (el que entrega la API) → objeto con `clang -c` y los mismos
+    flags por target que compiler.py. Sin enlazar: así también se verifican los
+    targets Linux cruzados (arm64), que no tienen enlazador en el runner.
+    Antes se compilaba el ejecutable de prueba: con las auxiliares 'internal',
+    @transition se inlinea en main y el hot path dejaba de encontrarse."""
+    from compiler import TARGET_EXTRA_FLAGS, _is_baremetal
+    from parser import parse_source_multi
+    from verifier import verify
+    from codegen import generate
+    try:
+        (program,) = parse_source_multi(spec_src, "ref.vral")
+        verify(program)
+        ir = generate(program, emit_lib=True, target=triple)
+    except Exception as e:
+        print("vralc: {}".format(e))
         return None
-    return obj_path if os.path.exists(obj_path) else None
+    ll_path, obj_path = os.path.join(outdir, "ref.ll"), os.path.join(outdir, "ref.o")
+    with open(ll_path, "w") as f:
+        f.write(ir)
+    flags = ["-c", "-O3"] + ([] if _is_baremetal(triple) else ["-fPIC"])
+    r = subprocess.run(["clang", "--target={}".format(triple)] + TARGET_EXTRA_FLAGS[triple]
+                       + flags + [ll_path, "-o", obj_path], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stderr.strip()[-500:])
+        return None
+    return obj_path
 
 def disassemble(obj_path: str) -> str:
     try:

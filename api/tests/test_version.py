@@ -7,11 +7,19 @@ _VERSION en api/main.py es la fuente canónica. Antes, el CHANGELOG llamaba
 import pathlib
 import re
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _read(rel):
-    return (ROOT / rel).read_text(encoding="utf-8")
+    path = ROOT / rel
+    if not path.exists():
+        # La imagen Docker solo copia vralc/, api/ y vigil/ (ver Dockerfile):
+        # ahí no hay CITATION.cff ni CHANGELOG.md. El job 'test' de CI, sobre
+        # el checkout completo, es el que hace esta comprobación.
+        pytest.skip("{} no está en este árbol".format(rel))
+    return path.read_text(encoding="utf-8")
 
 
 VERSION = re.search(r'^_VERSION\s*=\s*"([^"]+)"', _read("api/main.py"), re.M).group(1)

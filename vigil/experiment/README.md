@@ -1,5 +1,14 @@
 # Experimentos VIGIL
 
+**Regla de alarma con bandas de velocidad en datos nuevos (Paderborn),
+preregistrado:**
+[`PREREGISTRO_RTF_V3.md`](PREREGISTRO_RTF_V3.md) → [`resultados_rtf_v3.md`](resultados_rtf_v3.md)
+(`rtf_v3.py`).
+- **Resultado:** "2× durante 1 min, despeje < 1.5× durante 10 min" detecta
+  11 de 13 fallos, con falsas alarmas en 2 de 13 ensayos. Cumple los
+  criterios por un margen de un ensayo.
+- **Bandas de velocidad:** no cambian nada en este banco.
+
 **Método corregido en datos nuevos (FEMTO, XJTU-SY), preregistrado:**
 [`PREREGISTRO_RTF_V2.md`](PREREGISTRO_RTF_V2.md) → [`resultados_rtf_v2.md`](resultados_rtf_v2.md)
 (`rtf_validation.py`). No cumple los criterios y queda por detrás de la

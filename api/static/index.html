@@ -1112,13 +1112,16 @@ verdict := C.motorhealth_transition(
               on all 32 runs: VRAL's demonstrated value is compiling your alarm logic deterministically, not
               a detector of its own
               (<a href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/vigil/experiment/resultados_rtf_v2.md">results</a>).</li>
-          <li><strong>No production validation.</strong> Results are on CWRU, NASA IMS, FEMTO and
-              XJTU-SY, academic benchmarks. Field validation on real industrial hardware has not
+          <li><strong>No production validation.</strong> Results are on CWRU, NASA IMS, FEMTO,
+              XJTU-SY and Paderborn, academic benchmarks. Field validation on real industrial hardware has not
               been performed.</li>
-          <li><strong>Alarm rules from a spreadsheet are a prototype.</strong> A rule of "RMS above
-              2× its baseline for 1 minute" caught 21 of 23 failures with false alarms in 3 of 23
-              runs, but it was chosen after seeing that data; it needs a pre-registered test on new
-              data. Speed bands have only been tested on synthetic data.</li>
+          <li><strong>One default alarm rule has pre-registered support, with a thin margin.</strong>
+              "RMS above 2× its baseline for 1 minute, clear below 1.5× for 10 minutes" caught 11 of
+              13 failures with false alarms in 2 of 13 runs on the Paderborn run-to-failure data set
+              (one lab, one bearing type), meeting criteria fixed before the data were downloaded. Counting
+              a run with a defective speed file, it misses the false-alarm criterion by one run. Speed
+              bands made no difference there and remain unvalidated
+              (<a href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/vigil/experiment/resultados_rtf_v3.md">results</a>).</li>
           <li><strong>Static model.</strong> VRAL does not retrain or adapt online after deployment.</li>
           <li><strong>Softfloat targets are not constant-time.</strong> Cortex-M0+, bare RISC-V
               without F-extension route float ops through compiler-rt; timing is data-dependent.</li>

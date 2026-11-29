@@ -1,0 +1,579 @@
+{
+ "created": "2024-06-27T16:28:03.065423+00:00",
+ "modified": "2024-06-27T16:28:05.183881+00:00",
+ "id": 10868257,
+ "conceptrecid": "10805042",
+ "doi": "10.5281/zenodo.10868257",
+ "conceptdoi": "10.5281/zenodo.10805042",
+ "doi_url": "https://doi.org/10.5281/zenodo.10868257",
+ "metadata": {
+  "title": "Run-to-failure data set of ball bearings subjected to time-varying load and speed conditions",
+  "doi": "10.5281/zenodo.10868257",
+  "publication_date": "2024-04-02",
+  "description": "<p>This data set consist of experimental data collected during 17 run-to-failure experiments on ball bearings subjected to time-varying load and speed conditions. No defect was initiated in the bearings before the experiments. A detailed description file is enclosed.</p>\n<p>Version 2024-04-02: All experiments B01 through B17 are uploaded. Furthermore, Figure 1 of the description file has been updated.</p>\n<p>Please also cite our paper, when using this data set: Javanmardi, A., Aimiyekagbon, O. K., Bender, A. ., Kimotho, J. K., Sextro, W., &amp; H&uuml;llermeier, E. (2024). Remaining Useful Lifetime Estimation of Bearings Operating under Time-Varying Conditions. <em>PHM Society European Conference</em>, <em>8</em>(1), 9. https://doi.org/10.36001/phme.2024.v8i1.4101</p>",
+  "access_right": "open",
+  "creators": [
+   {
+    "name": "Aimiyekagbon, Osarenren Kennedy",
+    "affiliation": "Chair of Dynamics and Mechatronics, Faculty of Mechanical Engineering, Paderborn University, 33098 Paderborn, Germany",
+    "orcid": "0000-0002-2956-1229"
+   }
+  ],
+  "keywords": [
+   "Prognostics",
+   "Non-Stationary conditions",
+   "RUL",
+   "Run to failure data",
+   "Ball bearing",
+   "Varying conditions",
+   "Accelerated life tests",
+   "bearings"
+  ],
+  "related_identifiers": [
+   {
+    "identifier": "10.36001/phme.2024.v8i1.4101",
+    "relation": "isSupplementTo",
+    "resource_type": "publication",
+    "scheme": "doi"
+   }
+  ],
+  "version": "2023-04-02",
+  "language": "eng",
+  "resource_type": {
+   "title": "Dataset",
+   "type": "dataset"
+  },
+  "license": {
+   "id": "cc-by-4.0"
+  },
+  "grants": [
+   {
+    "code": "451737409",
+    "internal_id": "018mejw64::451737409",
+    "funder": {
+     "name": "Deutsche Forschungsgemeinschaft"
+    },
+    "title": " Remaining Useful Lifetime for New and Used Technical Systems under Non-Stationary Conditions ",
+    "url": "https://gepris.dfg.de/gepris/projekt/451737409?language=en"
+   }
+  ],
+  "relations": {
+   "version": [
+    {
+     "index": 1,
+     "is_last": true,
+     "parent": {
+      "pid_type": "recid",
+      "pid_value": "10805042"
+     }
+    }
+   ]
+  }
+ },
+ "title": "Run-to-failure data set of ball bearings subjected to time-varying load and speed conditions",
+ "links": {
+  "self": "https://zenodo.org/api/records/10868257",
+  "self_html": "https://zenodo.org/records/10868257",
+  "preview_html": "https://zenodo.org/records/10868257?preview=1",
+  "doi": "https://doi.org/10.5281/zenodo.10868257",
+  "self_doi": "https://doi.org/10.5281/zenodo.10868257",
+  "self_doi_html": "https://zenodo.org/doi/10.5281/zenodo.10868257",
+  "reserve_doi": "https://zenodo.org/api/records/10868257/draft/pids/doi",
+  "parent": "https://zenodo.org/api/records/10805042",
+  "parent_html": "https://zenodo.org/records/10805042",
+  "parent_doi": "https://doi.org/10.5281/zenodo.10805042",
+  "parent_doi_html": "https://zenodo.org/doi/10.5281/zenodo.10805042",
+  "self_iiif_manifest": "https://zenodo.org/api/iiif/record:10868257/manifest",
+  "self_iiif_sequence": "https://zenodo.org/api/iiif/record:10868257/sequence/default",
+  "files": "https://zenodo.org/api/records/10868257/files",
+  "media_files": "https://zenodo.org/api/records/10868257/media-files",
+  "thumbnails": {
+   "10": "https://zenodo.org/api/iiif/record:10868257:LDM_UPB_Run-to-failure_data_set_of_ball_bearings.pdf/full/%5E10,/0/default.jpg",
+   "50": "https://zenodo.org/api/iiif/record:10868257:LDM_UPB_Run-to-failure_data_set_of_ball_bearings.pdf/full/%5E50,/0/default.jpg",
+   "100": "https://zenodo.org/api/iiif/record:10868257:LDM_UPB_Run-to-failure_data_set_of_ball_bearings.pdf/full/%5E100,/0/default.jpg",
+   "250": "https://zenodo.org/api/iiif/record:10868257:LDM_UPB_Run-to-failure_data_set_of_ball_bearings.pdf/full/%5E250,/0/default.jpg",
+   "750": "https://zenodo.org/api/iiif/record:10868257:LDM_UPB_Run-to-failure_data_set_of_ball_bearings.pdf/full/%5E750,/0/default.jpg",
+   "1200": "https://zenodo.org/api/iiif/record:10868257:LDM_UPB_Run-to-failure_data_set_of_ball_bearings.pdf/full/%5E1200,/0/default.jpg"
+  },
+  "latest": "https://zenodo.org/api/records/10868257/versions/latest",
+  "latest_html": "https://zenodo.org/records/10868257/latest",
+  "versions": "https://zenodo.org/api/records/10868257/versions",
+  "draft": "https://zenodo.org/api/records/10868257/draft",
+  "access_links": "https://zenodo.org/api/records/10868257/access/links",
+  "access_grants": "https://zenodo.org/api/records/10868257/access/grants",
+  "access_users": "https://zenodo.org/api/records/10868257/access/users",
+  "access_request": "https://zenodo.org/api/records/10868257/access/request",
+  "access": "https://zenodo.org/api/records/10868257/access",
+  "communities": "https://zenodo.org/api/records/10868257/communities",
+  "communities-suggestions": "https://zenodo.org/api/records/10868257/communities-suggestions",
+  "request_deletion": "https://zenodo.org/api/records/10868257/request-deletion",
+  "file_modification": "https://zenodo.org/api/records/10868257/file-modification",
+  "quota_increase": "https://zenodo.org/api/records/10868257/quota-increase",
+  "requests": "https://zenodo.org/api/records/10868257/requests"
+ },
+ "updated": "2024-06-27T16:28:05.183881+00:00",
+ "recid": "10868257",
+ "revision": 4,
+ "files": [
+  {
+   "id": "eaf99e0c-890b-45e2-ad9b-27a9ea319124",
+   "key": "B15_part3.zip",
+   "size": 3259535279,
+   "checksum": "md5:73f81f7bfd95a97ef352e766ab0e97dd",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part3.zip/content"
+   }
+  },
+  {
+   "id": "82fbb06b-4565-4be6-9000-4376c1ee1730",
+   "key": "B15_part6.zip",
+   "size": 3252167101,
+   "checksum": "md5:d8cfb4942e6af51f0f884b2dc3580a7f",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part6.zip/content"
+   }
+  },
+  {
+   "id": "c95a0fcd-45ad-4f29-a43f-89e5b0386f22",
+   "key": "B15_part4.zip",
+   "size": 3263398365,
+   "checksum": "md5:c4435450ae7dae16b2e5c174a405ea39",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part4.zip/content"
+   }
+  },
+  {
+   "id": "8ebe44f6-1a70-4779-a6fc-92a5c54405b1",
+   "key": "B15_part5.zip",
+   "size": 3257809458,
+   "checksum": "md5:857f4a1cad2d17ffb6d5420641a80d71",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part5.zip/content"
+   }
+  },
+  {
+   "id": "1b44b622-974e-4429-8525-b5dde5587e17",
+   "key": "B15_part7.zip",
+   "size": 3260468239,
+   "checksum": "md5:41ef1e692e9f66d73c42e24ee8a093f0",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part7.zip/content"
+   }
+  },
+  {
+   "id": "091936f7-7b10-42d7-a648-4fe35083dcb9",
+   "key": "B15_part8.zip",
+   "size": 3258944710,
+   "checksum": "md5:6ae866a6b69a9f7c0ae7b6def5484e47",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part8.zip/content"
+   }
+  },
+  {
+   "id": "146fc49d-b02f-4f16-909c-d8cb9272f978",
+   "key": "B15_part9.zip",
+   "size": 3691322292,
+   "checksum": "md5:08b474efb9c36de5c917649f3b2150a1",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part9.zip/content"
+   }
+  },
+  {
+   "id": "693d5fd4-792c-48d9-80d6-5b02cb17c885",
+   "key": "B16_part1.zip",
+   "size": 3165982967,
+   "checksum": "md5:81205b64ad461ee1db24410eac8110ea",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B16_part1.zip/content"
+   }
+  },
+  {
+   "id": "2340f7d5-7a56-4ee2-a84c-f14d6615413e",
+   "key": "B16_part2.zip",
+   "size": 4446023000,
+   "checksum": "md5:0ab4cf2706167aceca13d002833bc183",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B16_part2.zip/content"
+   }
+  },
+  {
+   "id": "a92c4b2e-c328-4007-b3d8-7153f7e14bcb",
+   "key": "B06_part4.zip",
+   "size": 4621291667,
+   "checksum": "md5:9a84bd94d00f2b0fccce3c068c4795e7",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B06_part4.zip/content"
+   }
+  },
+  {
+   "id": "d9bdc6c1-489a-4ff0-bbf9-9af0e27f25f0",
+   "key": "B06_part3.zip",
+   "size": 4615072830,
+   "checksum": "md5:fbdc1b8bf20c9c154786a48103352894",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B06_part3.zip/content"
+   }
+  },
+  {
+   "id": "5120485a-a165-4c4c-b5b2-0b10fd60c877",
+   "key": "B06_part5.zip",
+   "size": 4518003798,
+   "checksum": "md5:61b6a6092d55f80838a46bda3f6be8c3",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B06_part5.zip/content"
+   }
+  },
+  {
+   "id": "b321243a-25df-42c9-9511-605f8c66fc98",
+   "key": "B06_part6.zip",
+   "size": 2693572366,
+   "checksum": "md5:6e0c681f3c191290bc756ed44fafd7f0",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B06_part6.zip/content"
+   }
+  },
+  {
+   "id": "9337f016-715a-4f33-80a4-1ddb6dc12eaa",
+   "key": "B07_part1.zip",
+   "size": 3325113945,
+   "checksum": "md5:5825b52ab08f1f7b72edd160530949c7",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B07_part1.zip/content"
+   }
+  },
+  {
+   "id": "beaf4b2f-710c-40a9-a500-ee21d3ebacb5",
+   "key": "B06_part7.zip",
+   "size": 2428811281,
+   "checksum": "md5:0b2421b7d6dcc3fc0f42ca61adfae185",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B06_part7.zip/content"
+   }
+  },
+  {
+   "id": "173e78ee-84a3-480f-a389-76bb21edb68d",
+   "key": "B07_part2.zip",
+   "size": 3389946990,
+   "checksum": "md5:be04c623e7143ccd29041df0f89ffb1e",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B07_part2.zip/content"
+   }
+  },
+  {
+   "id": "eb93b607-a2d8-4e67-aebf-aca1c8bc53a9",
+   "key": "B07_part3.zip",
+   "size": 3115718287,
+   "checksum": "md5:05a382fc2a0bff594b9627bc5cb235f4",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B07_part3.zip/content"
+   }
+  },
+  {
+   "id": "f1785cbe-ff28-4ebf-b6df-4848095693e7",
+   "key": "B01.zip",
+   "size": 965866495,
+   "checksum": "md5:5e82d9d98f21e4a03a06c43b87858c6b",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B01.zip/content"
+   }
+  },
+  {
+   "id": "15f6c705-a5cd-42a1-bd8d-38c5babaf422",
+   "key": "B02.zip",
+   "size": 2725517006,
+   "checksum": "md5:a75354d8e41eee9b6adf55f0f6c532a8",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B02.zip/content"
+   }
+  },
+  {
+   "id": "68544123-b41c-4de3-9e33-a71ffca310c9",
+   "key": "B04.zip",
+   "size": 2844244761,
+   "checksum": "md5:9d7c11dc6a83424b440ae6d184064dcb",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B04.zip/content"
+   }
+  },
+  {
+   "id": "9bb6e392-3c03-49dd-8b4e-fadeeda5c809",
+   "key": "B03.zip",
+   "size": 1463649321,
+   "checksum": "md5:6c16eaa8d837b31da69fab1675521ddb",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B03.zip/content"
+   }
+  },
+  {
+   "id": "31b09ac8-8f93-4804-8179-fec1fe5f747a",
+   "key": "B05.zip",
+   "size": 1243922707,
+   "checksum": "md5:2aa8a2e21af0b66ee357fc9ec8c33933",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B05.zip/content"
+   }
+  },
+  {
+   "id": "52bb719b-5e7d-4408-af92-c57eec4eacab",
+   "key": "B06_part1.zip",
+   "size": 5675704682,
+   "checksum": "md5:cba4b7e30e12086840351ac18b633da5",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B06_part1.zip/content"
+   }
+  },
+  {
+   "id": "59318931-08e3-4853-a9e8-fd260d8076e5",
+   "key": "B06_part2.zip",
+   "size": 5766208720,
+   "checksum": "md5:7c0707d83fb8d610f14c1826ed3cada3",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B06_part2.zip/content"
+   }
+  },
+  {
+   "id": "4ab2bdf5-febf-4fd2-8372-ec31662b46db",
+   "key": "LDM_UPB_Run-to-failure_data_set_of_ball_bearings.pdf",
+   "size": 2766702,
+   "checksum": "md5:7c6535acb48e620cb37b0f040cb9f83a",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/LDM_UPB_Run-to-failure_data_set_of_ball_bearings.pdf/content"
+   }
+  },
+  {
+   "id": "4e3ce6b0-664a-4794-a455-1875115a5bb6",
+   "key": "B17.zip",
+   "size": 3648634307,
+   "checksum": "md5:efc887ba56be7df0db0a8e38c9c5ef7c",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B17.zip/content"
+   }
+  },
+  {
+   "id": "b8cf61df-a94b-49e6-984b-f44e42dc6621",
+   "key": "B07_part4.zip",
+   "size": 1342236725,
+   "checksum": "md5:987358138d2bd31fa1ea4f57c4d8dc97",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B07_part4.zip/content"
+   }
+  },
+  {
+   "id": "7b6441c4-ea6e-4623-9b8f-7767fba397ad",
+   "key": "B07_part5.zip",
+   "size": 3150500096,
+   "checksum": "md5:cf9ea80420900fb512fcb5f644ee8e60",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B07_part5.zip/content"
+   }
+  },
+  {
+   "id": "f3b95e17-cc4f-4db8-9e1b-3f14d437098e",
+   "key": "B08.zip",
+   "size": 4483738608,
+   "checksum": "md5:26ca981adedcc4b18b1ffe0a89363ea4",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B08.zip/content"
+   }
+  },
+  {
+   "id": "75b32283-c74d-43a9-8477-172111c89fd6",
+   "key": "B09_part1.zip",
+   "size": 2369181297,
+   "checksum": "md5:5ff0f68c8a1e46712b6a30e390b6db4b",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B09_part1.zip/content"
+   }
+  },
+  {
+   "id": "5777b71c-bdef-4892-9a5a-a6f0171218ba",
+   "key": "B09_part2.zip",
+   "size": 2708258795,
+   "checksum": "md5:a40739b3c4f0014a1c7ffdef2fb2fe56",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B09_part2.zip/content"
+   }
+  },
+  {
+   "id": "d93dbcb9-649b-469c-8a61-560b4aa91f16",
+   "key": "B11.zip",
+   "size": 2601830594,
+   "checksum": "md5:9bf410383138c20356ba89c6f1dfe6d4",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B11.zip/content"
+   }
+  },
+  {
+   "id": "787c62fe-ff2a-4ceb-8503-ae0c91e962fa",
+   "key": "B10.zip",
+   "size": 3946152290,
+   "checksum": "md5:f36593e43981d174fbcb841e664282fa",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B10.zip/content"
+   }
+  },
+  {
+   "id": "7dd39d0d-bafb-47fe-9dc5-3c0fb8d2f2ed",
+   "key": "B12.zip",
+   "size": 1123760656,
+   "checksum": "md5:27d740e9832eef7badaf0c0abc66cb51",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B12.zip/content"
+   }
+  },
+  {
+   "id": "59879599-37f3-422b-96c9-9b86e29c4725",
+   "key": "B13_part1.zip",
+   "size": 2998248795,
+   "checksum": "md5:8ed3a85990e16627221a98e6c598bf7e",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B13_part1.zip/content"
+   }
+  },
+  {
+   "id": "2ab626e8-d79c-4658-898c-0a93975a073f",
+   "key": "B13_part2.zip",
+   "size": 3001067961,
+   "checksum": "md5:6c238166f9e0fe46a71f160ef458ac7d",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B13_part2.zip/content"
+   }
+  },
+  {
+   "id": "880cbba0-c2da-4020-ab94-704dbe9b39b4",
+   "key": "B13_part6.zip",
+   "size": 2991869153,
+   "checksum": "md5:6fcc8ad8b6c066674de3a94928eb5459",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B13_part6.zip/content"
+   }
+  },
+  {
+   "id": "863bfa01-779b-42ec-b134-b0bb59ed4d48",
+   "key": "B13_part5.zip",
+   "size": 2990783180,
+   "checksum": "md5:caefdaac0ab495db3fc4fc8ed0ef42b3",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B13_part5.zip/content"
+   }
+  },
+  {
+   "id": "35f73683-cfd8-47af-b989-a7c211c77ed1",
+   "key": "B13_part3.zip",
+   "size": 3000315589,
+   "checksum": "md5:ca123453a0f5d79cfe276dd8fa8e7d4c",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B13_part3.zip/content"
+   }
+  },
+  {
+   "id": "5129045a-b49e-4941-b461-71f1d6a4ba16",
+   "key": "B13_part4.zip",
+   "size": 2987864989,
+   "checksum": "md5:2b0a6aa921d4d68619bc83858a0c10d0",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B13_part4.zip/content"
+   }
+  },
+  {
+   "id": "ae31fd02-0a67-4791-b2ff-559a44b9e829",
+   "key": "B13_part8.zip",
+   "size": 2860740049,
+   "checksum": "md5:ca29c89171a8451836bf7bd7a416ec2e",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B13_part8.zip/content"
+   }
+  },
+  {
+   "id": "0ff3a072-887a-4687-bd5d-28cbf0a3bcff",
+   "key": "B13_part7.zip",
+   "size": 2983658589,
+   "checksum": "md5:df62381f0f02c666f34f1de4dd799025",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B13_part7.zip/content"
+   }
+  },
+  {
+   "id": "857f59da-28a0-4431-a96e-741a1522c215",
+   "key": "B14_part1.zip",
+   "size": 3241614635,
+   "checksum": "md5:e1da5ece0670ab79a1991766045f99e5",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B14_part1.zip/content"
+   }
+  },
+  {
+   "id": "a37ee5b7-8d9f-41e7-a98c-702fd127cd8e",
+   "key": "B14_part2.zip",
+   "size": 3227089173,
+   "checksum": "md5:1be896a693f351181c9d27f08d1198ca",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B14_part2.zip/content"
+   }
+  },
+  {
+   "id": "5bdd4389-bf3e-4bf2-80fd-ec41682a3b3c",
+   "key": "B14_part4.zip",
+   "size": 3211951005,
+   "checksum": "md5:eb028debf876202b1a70fc812e244eb9",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B14_part4.zip/content"
+   }
+  },
+  {
+   "id": "76b8fefd-366d-45cd-a1f9-03d9b9a3d4cf",
+   "key": "B14_part3.zip",
+   "size": 3219883469,
+   "checksum": "md5:a26f2cc1465508799e888b4a51febed5",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B14_part3.zip/content"
+   }
+  },
+  {
+   "id": "b214b83c-8be1-441e-908a-dbd1cab5c0dc",
+   "key": "B14_part5.zip",
+   "size": 3129207700,
+   "checksum": "md5:3045153b447e3c88929d5e690b3300a0",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B14_part5.zip/content"
+   }
+  },
+  {
+   "id": "bf0a3b2d-ca7d-402b-896e-14ca0ce7a0af",
+   "key": "B15_part1.zip",
+   "size": 3274227208,
+   "checksum": "md5:42037aea1a986d0b76a13aa536a29d5e",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part1.zip/content"
+   }
+  },
+  {
+   "id": "c40b47f4-1610-4cd7-9fb6-d9ccaa7d21f7",
+   "key": "B15_part2.zip",
+   "size": 3265054427,
+   "checksum": "md5:16adbd73ff4e4dfe8ced471412e001c3",
+   "links": {
+    "self": "https://zenodo.org/api/records/10868257/files/B15_part2.zip/content"
+   }
+  }
+ ],
+ "swh": {},
+ "owners": [
+  {
+   "id": "1081507"
+  }
+ ],
+ "status": "published",
+ "stats": {
+  "downloads": 186602,
+  "unique_downloads": 34446,
+  "views": 5349,
+  "unique_views": 4739,
+  "version_downloads": 183260,
+  "version_unique_downloads": 32386,
+  "version_unique_views": 4194,
+  "version_views": 4700
+ },
+ "state": "done",
+ "submitted": true
+}

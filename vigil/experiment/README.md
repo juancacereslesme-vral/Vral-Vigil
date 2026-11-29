@@ -1,0 +1,25 @@
+# Experimentos VIGIL
+
+**Resultados vigentes:** [`resultados_reproduce.txt`](resultados_reproduce.txt),
+generado por `python3 vigil/reproduce.py --download --out ...` con el
+calibrador de `vralc` (h para un objetivo de falsas alarmas en tiempo; con
+ticks de 85 ms, ARL0 = 10⁶ ticks, una cada ~24 h).
+
+**Resultados históricos:** el resto de `resultados_*.txt`, los scripts
+`track_vigil_*.py`, `cross_speed_3d.py`, `arl_cwru_3d.py` y
+`multi_experiment.py` son de julio de 2026 y usan la regla de umbral
+anterior: `k` = media/2 y `h` = percentil 99.9 de la trayectoria CUSUM del
+held-out. Con esa regla, `k` queda por debajo de la media del score en
+control y el ARL0 real es del orden del held-out (~60 ticks, una falsa
+alarma cada ~5 s). Por eso sus FPR sobre 58 ticks de prueba no dicen nada
+sobre la tasa de falsas alarmas en operación. Se conservan sin modificar
+como registro del protocolo preregistrado (`PREREGISTRO_*.md`). El
+experimento de velocidades cruzadas (1772/1730 RPM) no se ha repetido con
+el calibrador nuevo.
+
+**Datos:** CWRU Bearing Data Center. El archivo `109.mat` (pista interior
+0.021″, 1797 RPM) que sirve hoy CWRU no coincide con el SHA-256 registrado
+en julio: tiene 238 ventanas, frente a las 119 del archivo con el que se
+generaron los resultados históricos. Su contenido es el registro esperado
+(`X109_DE_time`, `X109_FE_time`). `vigil/checksums.txt` recoge ya el hash
+del archivo actual.

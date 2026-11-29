@@ -50,8 +50,9 @@ The same toolchain handles diverse domains: bearing health, pump cavitation,
 and process monitoring each produce sub-10\,KB binaries with $O(1)$
 per-tick latency.
 Applied to the CWRU bearing benchmark (1797~RPM, 12~kHz):
-FPR\,=\,0.00\% (3D domain), alarm at tick~0 for inner- and outer-race
-faults, 15.5\,ns/tick on x86-64.
+calibrated for one false alarm per $\approx$24\,h, no alarm on held-out
+normal data and an alarm on the first window for all four fault types,
+a few ns/tick on x86-64.
 \end{abstract}
 
 \keywords{anomaly detection \and domain-specific language \and LLVM \and
@@ -254,9 +255,14 @@ the following domains; no domain-specific compiler changes are required.
 The 2D domain (Listing~\ref{lst:motor}) monitors drive-end and fan-end
 RMS vibration amplitude through a Mahalanobis+CUSUM pipeline.
 Calibration uses Oracle Approximating Shrinkage (OAS)~\cite{oas} for a
-well-conditioned $\hat{\Sigma}^{-1}$, and sets the alarm threshold $h$
-from the 99.9th percentile of $S_t$ on a held-out window (bootstrap
-95\%~CI reported for transparency).
+well-conditioned $\hat{\Sigma}^{-1}$. The slack is
+$k=\mu_0+0.5\,\sigma_0$ of the in-control score, and the threshold $h$ is
+the smallest value whose simulated in-control average run length (ARL$_0$)
+reaches a target time between false alarms, under a block bootstrap of
+held-out scores and a Hotelling $T^2$ model; the larger $h$ is kept.
+An earlier version set $k$ to half the mean score and $h$ to the 99.9th
+percentile of $S_t$ on the held-out window, which gave an ARL$_0$ of the
+order of the held-out length ($\approx$60 ticks).
 A 3D variant adds the log of Pearson kurtosis of the drive-end channel,
 $\mathbf{x}=(x_{\mathrm{DE}},x_{\mathrm{FE}},\log\kappa_{\mathrm{DE}})$,
 increasing sensitivity to impulsive faults.
@@ -290,8 +296,9 @@ Binary footprint: 64--80~bytes per domain instance on x86-64.
 All gate criteria were pre-registered before running any experiment;
 no parameters were adjusted post-hoc.
 A synthetic evaluation (3D motor domain, three drift rates, three
-seeds) confirmed FPR\,$<$\,1\% and detected medium-rate degradation
-in 29--31~ticks before any single feature crossed $3\sigma$.
+seeds; earlier threshold rule) confirmed FPR\,$<$\,1\% and detected
+medium-rate degradation in 29--31~ticks before any single feature
+crossed $3\sigma$.
 
 \paragraph{CWRU benchmark.}
 We evaluate the motor bearing domain on the Case Western Reserve
@@ -299,7 +306,12 @@ University Bearing Data Center~\cite{cwru} (1797~RPM, 12~kHz).
 Window $W\!=\!1024$ yields 238~ticks from the normal recording:
 calibration ticks~0--119, CUSUM calibration~120--179,
 FPR test~180--237 (58~ticks).
-Fault recordings provide $\approx$118~ticks each.
+Fault recordings provide 118--238~ticks each.
+The target is one false alarm per week; at 85\,ms per tick that is
+$7.1{\times}10^6$ ticks, beyond the $10^6$ that can be calibrated by
+simulation, so ARL$_0=10^6$ ticks (one false alarm per $\approx$24\,h).
+The 58 normal test ticks ($\approx$5\,s) can only reveal a gross error;
+the false-alarm rate is a simulated figure.
 Table~\ref{tab:cwru} shows results for the 2D and 3D domains;
 all obligatory pre-registered gates pass in both cases.
 
@@ -308,8 +320,9 @@ all obligatory pre-registered gates pass in both cases.
 \small
 \caption{CWRU results (1797~RPM, $W$\,=\,1024, $\lambda$\,=\,0.99;
   \checkmark\,=\,pre-registered gate pass).
-  2D: $k$\,=\,0.710, $h$\,=\,33.96 [33.03,\,33.97], OAS\,$\rho$\,=\,0.106.
-  3D ($+\!\log\!\kappa$): $k$\,=\,0.591, $h$\,=\,26.79 [26.50,\,26.80],
+  ARL$_0=10^6$ ticks.
+  2D: $k$\,=\,1.791, $h$\,=\,6.534, OAS\,$\rho$\,=\,0.106.
+  3D ($+\!\log\!\kappa$): $k$\,=\,1.975, $h$\,=\,9.626,
   OAS\,$\rho$\,=\,0.017.}
 \label{tab:cwru}
 \setlength{\tabcolsep}{4pt}
@@ -319,41 +332,28 @@ all obligatory pre-registered gates pass in both cases.
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
 Condition & 2D & 3D & 2D & 3D \\
 \midrule
-Normal FPR (58 ticks) & --- & --- & 1.72\%\checkmark & \textbf{0.00\%}\checkmark \\
+False alarms (58 normal ticks) & --- & --- & 0\checkmark & 0\checkmark \\
 IR 0.007\,in          & 82.6  & 45.9  & 0\checkmark & 0\checkmark \\
-IR 0.021\,in          & 162.5 & 81.7  & 0\checkmark & 0\checkmark \\
+IR 0.021\,in$^\dagger$ & 198.1 & 108.7 & 0\checkmark & 0\checkmark \\
 OR 0.007\,in          & 214.9 & 106.5 & 0\checkmark & 0\checkmark \\
-Ball 0.007\,in        & 23.8  & 12.1  & 1           & 2           \\
+Ball 0.007\,in        & 23.8  & 12.1  & 0           & 0           \\
 \bottomrule
-\end{tabular}
+\end{tabular}\\[2pt]
+{\footnotesize $^\dagger$The \texttt{109.mat} file served by CWRU today
+(238 ticks) differs from the one recorded in July 2026 (SHA-256 mismatch,
+119 ticks); its variables are the expected IR 0.021\,in recording.}
 \end{table}
 
-\noindent\textbf{Runtime} (\texttt{clang -O3}, x86-64, $10^5$~iterations,
-real OAS parameters):
-2D domain 15.5\,ns/tick (AMD EPYC 7B13), 40\,bytes/instance
-(36-byte model\,+\,4-byte state);
-3D domain $\approx$37.5\,ns/tick, 64\,bytes/instance;
+\noindent\textbf{Footprint.} 2D: 40\,bytes/instance
+(36-byte model\,+\,4-byte state); 3D: 64\,bytes/instance;
 no heap allocation in the hot path.
-The 3D overhead reflects the full $3{\times}3$ OAS inverse
-(9 vs.\ 4 \texttt{fmul}/\texttt{fadd}); LLVM cannot simplify
-non-zero off-diagonal entries.
 
 \paragraph{Comparison with hand-written C.}
-To bound the overhead of the generated library interface, we benchmark
-the same 2D and 3D domains against manually-written C implementations
-of identical arithmetic compiled with \texttt{clang~-O3} and inlined
-into the benchmark binary
-(Intel Xeon @ 2.80\,GHz, $10^6$ ticks/round, median of 7 rounds,
-\texttt{clock\_gettime(CLOCK\_MONO\-TONIC)}):
-\begin{itemize}
-  \item 2D domain — VRAL \texttt{.so}: 6.9\,ns/tick,
-        hand-written C (inlined): 5.3\,ns/tick (1.30$\times$ overhead).
-  \item 3D domain — VRAL \texttt{.so}: 8.2\,ns/tick,
-        hand-written C (inlined): 5.2\,ns/tick (1.57$\times$ overhead).
-\end{itemize}
-A follow-up measurement does not support attributing this overhead to the
-dynamic-library call boundary, and static linking with LTO does
-\emph{not} recover the hand-written baseline.
+A first comparison against manually-written C (VRAL \texttt{.so} vs.\
+inlined C) measured 1.30--1.57$\times$ and attributed it to the
+dynamic-library call boundary. A follow-up measurement does not support
+that attribution, and static linking with LTO does \emph{not} by itself
+recover the hand-written baseline.
 An earlier version of this paper reported the opposite (LTO path at
 0.65--1.00$\times$ the hand-written reference, \texttt{vigil/tests/%
 bench\_cwru\_lto.c}); that comparison was biased: the C reference was
@@ -375,6 +375,12 @@ $+0.0$ that the optimizer cannot remove without discarding signed zeros.
 \texttt{vralc} no longer emits the seeds, and an opt-in
 \texttt{--fp-contract} flag permits FMA contraction; with contraction the
 kernel reaches 5.95\,ns/tick under LTO (1.05$\times$).
+With the current compiler (a single run on a shared AMD EPYC 7763,
+LLVM~23, all four kernels inlined by LTO), the strict-IEEE kernel equals
+Rust without explicit \texttt{mul\_add} (1.12--1.22$\times$ C), and with
+\texttt{--fp-contract} it matches C as a shared library and statically
+linked (1.00$\times$; 1.09$\times$ under LTO); see
+\texttt{docs/BENCHMARK.md}.
 Contraction is off by default because it changes rounding relative to
 targets without FMA (e.g.\ Cortex-M0+, RV32IMC soft-float), and would
 break bit-identical results across targets.
@@ -382,7 +388,7 @@ break bit-identical results across targets.
 \paragraph{Cross-speed generalization (negative result).}
 Calibrating on 1797~RPM and evaluating on out-of-distribution speeds
 yields FPR\,=\,5.30\% at 1772~RPM and 4.01\% at 1730~RPM
-(3D; 2D: 7.19\% and 5.44\%).
+(3D; 2D: 7.19\% and 5.44\%; earlier threshold rule, not yet re-run).
 This is expected: bearing vibration amplitude and kurtosis shift with
 operating speed, violating the stationarity assumption.
 The correct deployment pattern is one calibration per operating
@@ -464,7 +470,7 @@ All steps complete in under 30~seconds.
 \item \textbf{Calibrate.}
   Upload a CSV of normal sensor readings;
   the API computes $\hat{\mu}$, $\hat{\Sigma}^{-1}$ (OAS), and $h$
-  (99.9th percentile, bootstrap CI), and renders a Mahalanobis+CUSUM
+  for a target time between false alarms, and renders a Mahalanobis+CUSUM
   time-series chart in the browser.
 \item \textbf{Detect.}
   Stream fault recordings through the compiled \texttt{.so};
@@ -512,8 +518,9 @@ Composable built-ins (\texttt{rms}, \texttt{kurtosis},
 health, pump cavitation, process telemetry---to be authored in
 20--40~lines and compiled to sub-10\,KB binaries with $O(1)$
 per-tick latency.
-Evaluated on CWRU bearing data: FPR\,=\,0.00\% (3D domain), alarm
-at tick~0 for inner- and outer-race faults, 15.5\,ns/tick on x86-64.
+Evaluated on CWRU bearing data: calibrated for one false alarm per
+$\approx$24\,h, alarm on the first window for all four fault types tested,
+a few ns/tick on x86-64.
 Every arithmetic step is readable in the emitted LLVM~IR and traceable
 to the source specification.
 

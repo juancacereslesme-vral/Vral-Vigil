@@ -27,7 +27,7 @@ _MAX_ROWS = 100_000  # máx filas: previene OOM/DoS con CSVs enormes
 
 def _detect_header(path: pathlib.Path) -> bool:
     """Devuelve True si la primera fila parece un header (contiene texto no-numérico)."""
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         row = next(csv.reader(f), [])
     for cell in row:
         try:
@@ -41,7 +41,7 @@ def load_csv(path: pathlib.Path) -> tuple[np.ndarray, list[str]]:
     has_header = _detect_header(path)
     rows = []
     names = []
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.reader(f)
         for i, row in enumerate(reader):
             if i == 0 and has_header:

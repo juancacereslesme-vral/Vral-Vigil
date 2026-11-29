@@ -19,13 +19,17 @@ bibliography: paper.bib
 
 # Summary
 
-VRAL is a domain-specific language that compiles short (20-40 line)
-declarative specifications into deterministic, malloc-free anomaly
-detection code for embedded targets — from x86-64 servers down to
-ARM Cortex-M0+ microcontrollers, without source changes. A specification
-declares a sensor payload shape, a statistical model (Mahalanobis distance
-over a calibrated covariance matrix, accumulated with a leaky CUSUM), and
-a verdict transition. The compiler emits LLVM IR with every arithmetic
+VRAL is a domain-specific language that compiles short declarative
+alarm and anomaly-detection rules into deterministic, malloc-free code for
+embedded targets — from x86-64 servers down to ARM Cortex-M0+
+microcontrollers, without source changes. The rules can be written in
+three ways:
+
+- a spreadsheet with one row per measurement point;
+- an `alarm` block with persistence, hysteresis and a baseline per speed
+  band;
+- a full specification with a statistical model, such as a Mahalanobis
+  distance accumulated with a leaky CUSUM. The compiler emits LLVM IR with every arithmetic
 step traceable to the source, and — on hard-float targets — a branchless
 hot path verified directly in the disassembled object code. Calibration
 is separated from compilation: a companion tool fits the statistical
@@ -44,9 +48,10 @@ models automatically from field data, but produce opaque artifacts
 incompatible with the auditability requirements of functional-safety
 standards such as IEC 61508.
 
-VRAL targets the intersection: automatic calibration from field CSV data
-combined with a compiled artifact whose decision logic is fully
-inspectable in LLVM IR, and whose safety-relevant properties (no dynamic
+VRAL targets the intersection: the decision logic is chosen and audited by
+the engineer, as in a monitor compiler; the baselines it is measured against
+are calibrated per machine from field CSV data; and the compiled artifact is
+fully inspectable in LLVM IR, and whose safety-relevant properties (no dynamic
 allocation, no system calls, and — on hard-float targets — a branchless
 hot path) are verified directly against the compiled object, not just
 asserted from the source.
@@ -67,8 +72,9 @@ T² model.
 
 # Evaluation
 
-VRAL has been evaluated on the CWRU Bearing Data Center benchmark
-[@cwru] (1797 RPM, 12 kHz, 85 ms per tick). Calibrated for one false
+VRAL's built-in detector has been evaluated on four bearing datasets. On
+the CWRU Bearing Data Center benchmark
+[@cwru] (1797 RPM, 12 kHz, 85 ms per tick), calibrated for one false
 alarm per ~24 h (ARL0 = 10^6 ticks), the 2- and 3-feature domains raise no
 alarm on 58 held-out normal ticks and alarm on the first window for all
 four fault types tested (inner race 0.007″ and 0.021″, outer race 0.007″,
@@ -80,7 +86,16 @@ never exercised under gradual degradation. A negative result shows the
 calibrated model does not generalize across operating speeds — evaluating
 a model calibrated at 1797 RPM against 1772/1730 RPM data raises the false
 positive rate to 4-7%, motivating one calibration per operating regime
-(measured with an earlier threshold rule). Compiled with the same LLVM as
+(measured with an earlier threshold rule). On three run-to-failure datasets (NASA IMS, FEMTO/PRONOSTIA and XJTU-SY),
+tested under protocols published before the data were downloaded, the
+built-in detector failed: it detected 35% of failures, with false alarms in
+83% of runs, behind a plain mean + 3σ threshold on RMS (70% and 61%). A
+physical threshold, the RMS held above twice its baseline, did better in a
+post-hoc analysis, but has not been confirmed on new data. VRAL compiles
+that threshold logic and reproduces it exactly. Its demonstrated value is
+compiling alarm logic with verified properties, not a better detector.
+
+Compiled with the same LLVM as
 hand-written C and Rust, the kernel matches C when floating-point
 contraction is enabled (`--fp-contract`) and is 1.13x slower in the default
 strict-IEEE mode, which keeps results bit-identical across targets.

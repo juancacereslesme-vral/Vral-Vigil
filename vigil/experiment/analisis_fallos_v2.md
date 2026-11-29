@@ -5,7 +5,7 @@ se usaron en la prueba preregistrada
 ([`resultados_rtf_v2.md`](resultados_rtf_v2.md)). Cualquier mejora medida
 aquí sobre esos datos es una hipótesis para la siguiente prueba, que tiene
 que hacerse con datos nuevos y un protocolo publicado antes de verlos
-(sección 6). Además de los dos métodos preregistrados se probaron 11
+(sección 7). Además de los dos métodos preregistrados se probaron 16
 variantes, y todas se reportan, también las que no mejoran nada.
 
 **Reproducción:** [`analisis_fallos_v2.py`](analisis_fallos_v2.py) trabaja
@@ -210,7 +210,73 @@ en v2, cancela lo que cambia en todos los rodamientos a la vez tras una
 parada sin borrar la historia de cada uno. Las antelaciones de `lcusum`
 relativo con línea base fija son de 10, 101, 47 y 26 h.
 
-## 5. Qué cambiar
+## 5. Campana de Gauss como filtro de las variaciones de corrida
+
+La pregunta es si una campana de Gauss puede separar la variación normal de
+una corrida de la degradación. Se probaron dos formas, con
+`analisis_fallos_v2.py bell` (salida en
+[`rtf_v2/analisis/campana.txt`](rtf_v2/analisis/campana.txt)).
+
+**v2 ya era una campana.**
+- **La distancia de Mahalanobis es una campana de Gauss multivariante** y
+  B1 es una campana de una variable (±3σ).
+- **El problema no era la falta de campana:** su ancho se estimaba con la
+  ventana de referencia de minutos, y el nivel se desplaza después.
+
+**(a) Campana ajustada entre corridas.**
+- **Cómo se ajusta:**
+  - Para cada rodamiento, la campana se ajusta con la variación sana de
+    ln(RMS/línea base) de los *otros* rodamientos de la misma condición de
+    ensayo.
+  - Se deja fuera el evaluado y se toma como sana la primera mitad, o el
+    primer 30 %, de su vida.
+  - Alarma por encima de centro + 3·ancho.
+- **Es una matriz de comparación:** cada corrida se compara con la
+  distribución de las demás, no con su propia ventana inicial.
+
+**(b) Suavizado gaussiano en el tiempo.** Es una media de las últimas 7
+capturas con pesos de media campana (σ = 2 capturas), antes de la regla de
+2× la línea base. Es causal: solo usa capturas pasadas.
+
+| FEMTO + XJTU-SY (23 ensayos) | Detecta | Ensayos con FA | Antelación (mediana, FEMTO / XJTU) |
+|---|---|---|---|
+| Campana entre corridas, media/σ, sano = 50 % | 17/23 | 8/23 | 0.29 h / 1.6 h |
+| Campana entre corridas, media/σ, sano = 30 % | 18/23 | 10/23 | 0.33 h / 1.6 h |
+| Campana entre corridas, mediana/MAD, sano = 50 % | 16/23 | 10/23 | 0.14 h / 1.6 h |
+| Campana entre corridas, mediana/MAD, sano = 30 % | 15/23 | 11/23 | 0.29 h / 1.6 h |
+| `ratio2` (2× la línea base) | 21/23 | 6/23 | 0.28 h / 2.1 h |
+| **Suavizado gaussiano + 2×** | **21/23** | **5/23** | 0.12 h / 2.1 h |
+
+**La campana entre corridas mejora a v2 y a B1, pero no a la regla de 2×,
+porque la variación sana no es gaussiana:**
+- **Tiene colas pesadas.** El exceso de curtosis de ln(RMS/base) en la
+  parte sana es 6.2 en FEMTO y 3.9 en XJTU-SY.
+- **Una campana de Gauss se queda corta.** Por encima de μ + 3σ cae el
+  2.6 % y el 1.8 % de las capturas sanas, frente al 0.13 % que predice la
+  campana (unas 14–20 veces más).
+- **El umbral sale demasiado estrecho**, unas 1.2–1.3 veces la línea base
+  en la mayoría de condiciones. En la condición 2 de FEMTO pasa lo
+  contrario: el ancho se infla a 3–5× porque dos rodamientos (Bearing2_1 y
+  Bearing2_2) ya se degradan en la primera mitad y contaminan la campana.
+- **Una campana robusta (mediana/MAD) no lo arregla.** Estima mejor el
+  centro, pero sigue sin cubrir las colas.
+
+**El suavizado gaussiano sí ayuda, pero poco.** Quita un pico aislado más
+(5 ensayos con falsa alarma en vez de 6). A cambio retrasa el aviso en
+FEMTO, de 0.28 h a 0.12 h de antelación.
+
+**Conclusión:**
+- **Tu diagnóstico es correcto:** el fallo viene de la ventana de la que
+  sale la referencia.
+- **Hay dos formas de arreglarlo que no exigen que la variación normal sea
+  gaussiana:**
+  - **un umbral físico** (2×);
+  - **un cuantil empírico de la flota.** Por ejemplo, el percentil 99.9 de
+    ln(RMS/base) en las corridas sanas. Daría unas 4.6× en FEMTO y 1.6× en
+    XJTU-SY: el factor cambia mucho entre bancos de ensayo, así que hay que
+    estimarlo por máquina. No se ha probado como detector.
+
+## 6. Qué cambiar
 
 **En el método** (para preregistrar en v3, no para afirmar ya):
 
@@ -260,7 +326,7 @@ relativo con línea base fija son de 10, 101, 47 y 26 h.
    múltiplo de la línea base como plantilla por defecto para vibración, y
    Mahalanobis + CUSUM como la opción para regímenes estacionarios.
 
-## 6. Siguiente prueba confirmatoria (v3)
+## 7. Siguiente prueba confirmatoria (v3)
 
 - **Protocolo:** congelar el método (puntos 1–3, con `ratio2` como variante
   principal), las métricas (G1 y G2 de v2, más la variante con el primer

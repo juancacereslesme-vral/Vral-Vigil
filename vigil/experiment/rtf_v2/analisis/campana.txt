@@ -1,0 +1,14 @@
+femto: ln(RMS/base) sano, n=20038; exceso de curtosis 6.2; sobre μ+3σ el 2.59% (gaussiana: 0.13 %); μ+3σ = 2.30x; cuantil 99.9 % = 4.65x
+  campana entre corridas (media/σ, sano = primer 50%): {"detected": 12, "n_failed": 16, "runs_with_fa": 6, "n_runs": 16, "lead_median_h": 0.2916666666666667, "fa_episodes_per_day": 6.889952153110048}; factor por condición {'1': 1.29, '2': 5.28, '3': 1.27}
+  campana entre corridas (media/σ, sano = primer 30%): {"detected": 14, "n_failed": 16, "runs_with_fa": 7, "n_runs": 16, "lead_median_h": 0.3333333333333333, "fa_episodes_per_day": 6.889952153110048}; factor por condición {'1': 1.32, '2': 4.19, '3': 1.28}
+  campana entre corridas (mediana/MAD, sano = primer 50%): {"detected": 11, "n_failed": 16, "runs_with_fa": 8, "n_runs": 16, "lead_median_h": 0.1361111111111111, "fa_episodes_per_day": 10.334928229665072}; factor por condición {'1': 1.27, '2': 3.3, '3': 1.3}
+  campana entre corridas (mediana/MAD, sano = primer 30%): {"detected": 11, "n_failed": 16, "runs_with_fa": 8, "n_runs": 16, "lead_median_h": 0.2916666666666667, "fa_episodes_per_day": 9.473684210526317}; factor por condición {'1': 1.32, '2': 2.36, '3': 1.29}
+  ratio2: {"detected": 14, "n_failed": 16, "runs_with_fa": 6, "n_runs": 16, "lead_median_h": 0.275, "fa_episodes_per_day": 6.028708133971293}
+  suavizado gaussiano + 2x: {"detected": 14, "n_failed": 16, "runs_with_fa": 5, "n_runs": 16, "lead_median_h": 0.11666666666666667, "fa_episodes_per_day": 5.167464114832536}
+xjtu: ln(RMS/base) sano, n=6262; exceso de curtosis 3.9; sobre μ+3σ el 1.82% (gaussiana: 0.13 %); μ+3σ = 1.30x; cuantil 99.9 % = 1.57x
+  campana entre corridas (media/σ, sano = primer 50%): {"detected": 5, "n_failed": 7, "runs_with_fa": 2, "n_runs": 7, "lead_median_h": 1.6166666666666667, "fa_episodes_per_day": 2.2959183673469385}; factor por condición {'1': 1.3, '2': 1.72, '3': 1.21}
+  campana entre corridas (media/σ, sano = primer 30%): {"detected": 4, "n_failed": 7, "runs_with_fa": 3, "n_runs": 7, "lead_median_h": 1.6166666666666667, "fa_episodes_per_day": 2.2959183673469385}; factor por condición {'1': 1.2, '2': 1.38, '3': 1.19}
+  campana entre corridas (mediana/MAD, sano = primer 50%): {"detected": 5, "n_failed": 7, "runs_with_fa": 2, "n_runs": 7, "lead_median_h": 1.6166666666666667, "fa_episodes_per_day": 1.3775510204081631}; factor por condición {'1': 1.2, '2': 2.25, '3': 1.18}
+  campana entre corridas (mediana/MAD, sano = primer 30%): {"detected": 4, "n_failed": 7, "runs_with_fa": 3, "n_runs": 7, "lead_median_h": 1.6166666666666667, "fa_episodes_per_day": 1.8367346938775508}; factor por condición {'1': 1.18, '2': 1.5, '3': 1.18}
+  ratio2: {"detected": 7, "n_failed": 7, "runs_with_fa": 0, "n_runs": 7, "lead_median_h": 2.066666666666667, "fa_episodes_per_day": 0.0}
+  suavizado gaussiano + 2x: {"detected": 7, "n_failed": 7, "runs_with_fa": 0, "n_runs": 7, "lead_median_h": 2.05, "fa_episodes_per_day": 0.0}

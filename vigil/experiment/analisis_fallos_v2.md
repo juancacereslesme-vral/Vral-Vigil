@@ -5,7 +5,7 @@ se usaron en la prueba preregistrada
 ([`resultados_rtf_v2.md`](resultados_rtf_v2.md)). Cualquier mejora medida
 aquí sobre esos datos es una hipótesis para la siguiente prueba, que tiene
 que hacerse con datos nuevos y un protocolo publicado antes de verlos
-(sección 7). Además de los dos métodos preregistrados se probaron 16
+(sección 8). Además de los dos métodos preregistrados se probaron 18
 variantes, y todas se reportan, también las que no mejoran nada.
 
 **Reproducción:** [`analisis_fallos_v2.py`](analisis_fallos_v2.py) trabaja
@@ -276,7 +276,40 @@ FEMTO, de 0.28 h a 0.12 h de antelación.
     XJTU-SY: el factor cambia mucho entre bancos de ensayo, así que hay que
     estimarlo por máquina. No se ha probado como detector.
 
-## 6. Qué cambiar
+## 6. Persistencia e histéresis con el bloque `alarm`
+
+El bloque `alarm` ([`docs/ALARM.md`](../../docs/ALARM.md)) escribe la regla
+de 2× con persistencia ("durante N minutos") y con un despeje por debajo de
+otro umbral. Aquí se usa con su semántica de referencia, con la línea base
+de cada RMS igual a la media de la referencia, y con la misma supervisión y
+evaluación (`analisis_fallos_v2.py alarm`, salida en
+[`rtf_v2/analisis/bloque_alarm.txt`](rtf_v2/analisis/bloque_alarm.txt)).
+
+| Regla | FEMTO detecta · con FA · antelación | XJTU-SY | IMS (sin modo común) |
+|---|---|---|---|
+| 2× inmediato | 14/16 · 6/16 · 0.28 h | 7/7 · 0/7 · 2.1 h | 2/4 · 4/12 · 47 h |
+| **2× durante 1 min, despeje < 1.5× durante 10 min** | **14/16 · 3/16** · 0.06 h | 7/7 · 0/7 · 2.1 h | 2/4 · 4/12 · 47 h |
+| 2× durante 5 min, despeje < 1.5× durante 10 min | 6/16 · 3/16 · 0.86 h | 7/7 · 0/7 · 2.0 h | 2/4 · 4/12 · 47 h |
+
+**Comprobación:** la primera fila coincide exactamente con `ratio2`, así que
+el bloque implementa la regla que dice.
+
+**Lo que muestra la tabla:**
+- **Con persistencia de 1 minuto, FEMTO y XJTU-SY suman 21 de 23 fallos
+  detectados y falsas alarmas en 3 de 23 ensayos (13 %).** Cumpliría G1
+  (≥ 70 %) y G2 (≤ 20 %). Pero es una de las 18 variantes probadas sobre
+  datos ya vistos: es justo el tipo de resultado que hay que confirmar con
+  datos nuevos antes de creérselo.
+- **El coste es la antelación.** En FEMTO, la mediana baja de 17 a 4
+  minutos antes del final del ensayo. Los fallos de FEMTO son rápidos, y
+  exigir que el exceso dure 1 minuto retrasa el aviso.
+- **Con 5 minutos se pierden la mayoría de los fallos de FEMTO** (6 de 16):
+  el exceso no dura tanto antes del final.
+- **En XJTU-SY no cambia nada.**
+- **En IMS tampoco:** con capturas cada 10 minutos, "1 min" y "5 min" son
+  una sola captura.
+
+## 7. Qué cambiar
 
 **En el método** (para preregistrar en v3, no para afirmar ya):
 
@@ -326,7 +359,7 @@ FEMTO, de 0.28 h a 0.12 h de antelación.
    múltiplo de la línea base como plantilla por defecto para vibración, y
    Mahalanobis + CUSUM como la opción para regímenes estacionarios.
 
-## 7. Siguiente prueba confirmatoria (v3)
+## 8. Siguiente prueba confirmatoria (v3)
 
 - **Protocolo:** congelar el método (puntos 1–3, con `ratio2` como variante
   principal), las métricas (G1 y G2 de v2, más la variante con el primer

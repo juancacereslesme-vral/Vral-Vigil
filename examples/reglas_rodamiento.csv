@@ -1,0 +1,11 @@
+# Tabla de reglas de alarma (ver docs/ALARM.md). Se edita en Excel y se guarda como CSV.
+# VRAL la reconoce por su contenido:  vralc examples/reglas_rodamiento.csv --emit-lib
+nombre;Rodamiento motor 3
+tick;10 s
+velocidad;rpm
+bandas;500;700;900;1100
+
+señal;alerta;durante;peligro;durante;despeje;durante
+RMS horizontal;2;1 min;4;30 s;1,5;10 min
+RMS vertical;2;1 min;4;30 s;1,5;10 min
+RMS axial;2,5;2 min;;;1,5;10 min

@@ -1,0 +1,9 @@
+femto | 2x inmediato (= ratio2): {"detected": 14, "n_failed": 16, "runs_with_fa": 6, "n_runs": 16, "lead_median_h": 0.275, "fa_episodes_per_day": 6.028708133971293}
+femto | 2x durante 1 min, despeje < 1.5x durante 10 min: {"detected": 14, "n_failed": 16, "runs_with_fa": 3, "n_runs": 16, "lead_median_h": 0.06111111111111111, "fa_episodes_per_day": 2.583732057416268}
+femto | 2x durante 5 min, despeje < 1.5x durante 10 min: {"detected": 6, "n_failed": 16, "runs_with_fa": 3, "n_runs": 16, "lead_median_h": 0.8611111111111112, "fa_episodes_per_day": 2.583732057416268}
+xjtu | 2x inmediato (= ratio2): {"detected": 7, "n_failed": 7, "runs_with_fa": 0, "n_runs": 7, "lead_median_h": 2.066666666666667, "fa_episodes_per_day": 0.0}
+xjtu | 2x durante 1 min, despeje < 1.5x durante 10 min: {"detected": 7, "n_failed": 7, "runs_with_fa": 0, "n_runs": 7, "lead_median_h": 2.066666666666667, "fa_episodes_per_day": 0.0}
+xjtu | 2x durante 5 min, despeje < 1.5x durante 10 min: {"detected": 7, "n_failed": 7, "runs_with_fa": 0, "n_runs": 7, "lead_median_h": 2.0, "fa_episodes_per_day": 0.0}
+ims_raw | 2x inmediato (= ratio2): {"detected": 2, "n_failed": 4, "runs_with_fa": 4, "n_runs": 12, "lead_median_h": 46.833333333333336, "fa_episodes_per_day": 0.030785017957927145}
+ims_raw | 2x durante 1 min, despeje < 1.5x durante 10 min: {"detected": 2, "n_failed": 4, "runs_with_fa": 4, "n_runs": 12, "lead_median_h": 46.833333333333336, "fa_episodes_per_day": 0.030785017957927145}
+ims_raw | 2x durante 5 min, despeje < 1.5x durante 10 min: {"detected": 2, "n_failed": 4, "runs_with_fa": 4, "n_runs": 12, "lead_median_h": 46.833333333333336, "fa_episodes_per_day": 0.030785017957927145}

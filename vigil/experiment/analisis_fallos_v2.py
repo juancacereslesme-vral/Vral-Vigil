@@ -16,6 +16,7 @@ Uso:
     python3 vigil/experiment/analisis_fallos_v2.py diag     --cache DIR --dataset femto
     python3 vigil/experiment/analisis_fallos_v2.py level    --cache DIR
     python3 vigil/experiment/analisis_fallos_v2.py bell     --cache DIR
+    python3 vigil/experiment/analisis_fallos_v2.py alarm    --cache DIR
     python3 vigil/experiment/analisis_fallos_v2.py variants --cache DIR --dataset xjtu \
         --variants B1,base,uni,ratio2 [--n-ref 144] [--no-rebaseline]
 
@@ -415,6 +416,45 @@ def cmd_bell(a):
             print("  {}: {}".format(name, json.dumps(summarize([R.evaluate(r, fac) for r in runs]))))
 
 
+class AlarmBlock(SV.Detector):
+    """El bloque `alarm` (docs/ALARM.md) con su semántica de referencia; la línea
+    base de cada RMS es la media de la referencia del tramo."""
+
+    def __init__(self, rule_text):
+        self.rule_text = rule_text
+
+    def fit(self, ref, tick_s):
+        import alarm as AL
+        self.idx = rms_cols(ref.shape[1])
+        names = ["s{}".format(i) for i in range(len(self.idx))]
+        text = "alarm Prueba\n    signals {}\n    tick {} s\n{}\nend\n".format(
+            " ".join(names), tick_s, self.rule_text)
+        spec = AL.parse_alarm(text)
+        base = ref[:, self.idx].mean(0)
+        self.ref = AL.Reference(spec, {"base_{}_0".format(n): float(b) for n, b in zip(names, base)})
+
+    def step(self, x):
+        return self.ref.step(np.asarray(x)[self.idx]) in ("ALERTA", "PELIGRO")
+
+
+ALARM_RULES = {
+    "2x inmediato (= ratio2)": "alert when any > 2 x baseline\nclear when all < 2 x baseline",
+    "2x durante 1 min, despeje < 1.5x durante 10 min":
+        "alert when any > 2 x baseline for 1 min\nclear when all < 1.5 x baseline for 10 min",
+    "2x durante 5 min, despeje < 1.5x durante 10 min":
+        "alert when any > 2 x baseline for 5 min\nclear when all < 1.5 x baseline for 10 min",
+}
+
+
+def cmd_alarm(a):
+    """Reglas del bloque alarm sobre los mismos ensayos (exploratorio)."""
+    for ds in ("femto", "xjtu", "ims_raw"):
+        runs = load_runs(a.cache, ds)
+        for name, rule in ALARM_RULES.items():
+            res = [R.evaluate(r, lambda rule=rule: AlarmBlock(rule)) for r in runs]
+            print("{} | {}: {}".format(ds, name, json.dumps(summarize(res))))
+
+
 def cmd_variants(a):
     R.N_REF = R.LATCH_TICKS = a.n_ref
     if a.no_rebaseline:          # la línea base del primer tramo se mantiene tras las paradas
@@ -436,7 +476,7 @@ def cmd_variants(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["check", "diag", "level", "bell", "variants"])
+    ap.add_argument("cmd", choices=["check", "diag", "level", "bell", "alarm", "variants"])
     ap.add_argument("--cache", required=True, type=pathlib.Path)
     ap.add_argument("--dataset", choices=["femto", "xjtu", "ims", "ims_raw", "ims_rel"],
                     default="femto")
@@ -446,7 +486,7 @@ def main():
                     help="no abrir referencia nueva tras una parada (IMS)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
-    {"check": cmd_check, "diag": cmd_diag, "level": cmd_level, "bell": cmd_bell, "variants": cmd_variants}[a.cmd](a)
+    {"check": cmd_check, "diag": cmd_diag, "level": cmd_level, "bell": cmd_bell, "alarm": cmd_alarm, "variants": cmd_variants}[a.cmd](a)
 
 
 if __name__ == "__main__":

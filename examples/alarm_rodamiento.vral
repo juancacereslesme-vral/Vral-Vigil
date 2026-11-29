@@ -1,0 +1,15 @@
+// alarm_rodamiento.vral — alarma de vibración de un rodamiento con línea base
+// por banda de velocidad (bloque `alarm`, ver docs/ALARM.md).
+//
+// Payload: [rms_h, rms_v, rpm]. Modelo: una línea base por señal y banda
+// (base_rms_h_0 ... base_rms_v_2), calibrada con datos sanos en cada banda.
+// Ver la traducción al núcleo con:  vralc examples/alarm_rodamiento.vral --emit-core
+alarm Rodamiento
+    signals rms_h rms_v
+    speed   rpm
+    tick    10 s
+    bands   500 700 900 1100
+    alert   when any > 2 x baseline for 5 min
+    danger  when any > 4 x baseline for 1 min
+    clear   when all < 1.5 x baseline for 10 min
+end

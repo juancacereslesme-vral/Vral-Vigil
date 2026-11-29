@@ -98,6 +98,46 @@ ticks can be calibrated; to space false alarms further, decide on longer
 ticks. The ARL0 is estimated by simulation (block bootstrap and a
 Hotelling T² model) and reported in `diagnostics.cusum`.
 
+### Alarm rules (prototype)
+
+The easiest way needs no code: a spreadsheet saved as CSV, one row per
+measurement point. VRAL recognises it by its content:
+
+```
+tick;10 s
+señal;alerta;durante;peligro;durante;despeje;durante
+RMS horizontal;2;1 min;4;30 s;1,5;10 min
+```
+
+```bash
+vralc examples/reglas_rodamiento.csv --emit-lib     # .so + .h
+vralc examples/reglas_rodamiento.csv --emit-alarm   # the generated alarm block
+```
+
+The table becomes an `alarm` block, which can also be written by hand. It
+states a threshold alarm the way a maintenance engineer would. It adds persistence, hysteresis and a baseline per speed band, and
+compiles to an ordinary VRAL domain with the same guarantees:
+
+```
+alarm Rodamiento
+    signals rms_h rms_v
+    speed   rpm
+    tick    10 s
+    bands   500 700 900 1100
+    alert   when any > 2 x baseline for 5 min
+    danger  when any > 4 x baseline for 1 min
+    clear   when all < 1.5 x baseline for 10 min
+end
+```
+
+```bash
+vralc examples/alarm_rodamiento.vral --emit-core   # the generated domain, for review
+vralc examples/alarm_rodamiento.vral --emit-lib
+```
+
+Semantics, ABI and how it is checked are in [`docs/ALARM.md`](docs/ALARM.md)
+(Spanish). The speed bands have only been tested on synthetic data so far.
+
 ## Running tests
 
 ```bash

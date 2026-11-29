@@ -6,8 +6,8 @@ authors:
   - family-names: "Caceres"
     given-names: "Juan"
     # TODO: agregar orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX" al crearlo
-version: 0.2.0
-date-released: "2026-07-05"
+version: 0.3.0
+date-released: "2026-11-29"
 license: AGPL-3.0-only
 repository-code: "https://github.com/juancacereslesme-vral/Vral-Vigil"
 url: "https://vral-vigil.onrender.com"

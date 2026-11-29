@@ -610,29 +610,125 @@ class Reference:
         return [float(self.state[f]) for f in self.spec.state_fields()]
 
 
-def calibrate_baselines(spec, X, min_per_band=30):
+MIN_PER_BAND = 30          # capturas sanas mínimas por banda para calibrar
+FEW_PER_BAND = 100         # por debajo de esto, el informe avisa
+
+
+def calibrate_baselines(spec, X, min_per_band=MIN_PER_BAND):
     """Línea base por banda: media de cada señal en las capturas sanas de esa
-    banda. X: (n, len(payload)) con las columnas en el orden del payload."""
-    import numpy as np
-    X = np.asarray(X, dtype=np.float64)
-    if X.ndim != 2 or X.shape[1] != len(spec.payload):
-        raise AlarmError("X debe tener {} columnas ({})".format(len(spec.payload), ", ".join(spec.payload)))
-    X = X[np.all(np.isfinite(X), axis=1)]
+    banda. X: filas con las columnas en el orden del payload (lista o array).
+    Se descartan las filas con algún valor no finito y, con velocidad, las que
+    caen fuera de las bandas. Python puro: no necesita numpy.
+
+    Devuelve (modelo, capturas_por_banda)."""
+    n_cols = len(spec.payload)
+    rows = []
+    for r in X:
+        r = [float(v) for v in r]
+        if len(r) != n_cols:
+            raise AlarmError("cada fila debe tener {} columnas ({})".format(n_cols, ", ".join(spec.payload)))
+        if all(math.isfinite(v) for v in r):
+            rows.append(r)
     out, counts = {}, {}
     for k in range(spec.n_bands):
         if spec.speed:
-            v = X[:, len(spec.signals)]
-            sel = X[(v > spec.bands[k]) & (v <= spec.bands[k + 1])]
+            lo, hi = spec.bands[k], spec.bands[k + 1]
+            sel = [r for r in rows if lo < r[len(spec.signals)] <= hi]
         else:
-            sel = X
+            sel = rows
         counts[k] = len(sel)
         if len(sel) < min_per_band:
             raise AlarmError("banda {} ({}): {} capturas sanas, hacen falta al menos {}".format(
                 k, "sin velocidad" if not spec.speed else "{}–{}".format(spec.bands[k], spec.bands[k + 1]),
                 len(sel), min_per_band))
         for j, s in enumerate(spec.signals):
-            m = float(sel[:, j].mean())
+            m = math.fsum(r[j] for r in sel) / len(sel)
             if not m > 0:
                 raise AlarmError("la línea base de '{}' en la banda {} no es positiva".format(s, k))
             out["base_{}_{}".format(s, k)] = m
     return out, counts
+
+
+def read_data_csv(spec, text):
+    """CSV de operación sana -> filas en el orden del payload.
+
+    Las columnas se buscan por nombre: el de la señal o el que tenía en la
+    tabla de reglas ('RMS horizontal' vale para rms_horizontal). Las demás
+    columnas, como una marca de tiempo, se ignoran. Admite ';', ',' o
+    tabulador, coma decimal y BOM. Una celda vacía o que no es un número
+    cuenta como captura inválida y se descarta."""
+    try:
+        import rules_table as _rt
+    except ImportError:
+        from . import rules_table as _rt
+    rows = _rt._rows(text)
+    if not rows:
+        raise AlarmError("el CSV de datos está vacío")
+    head_row, head = rows[0]
+    index = {}
+    for j, h in enumerate(head):
+        key = _rt._slug(h)
+        if key and key not in index:
+            index[key] = j
+    cols = []
+    for name in spec.payload:
+        if name not in index:
+            raise AlarmError("el CSV de datos no tiene la columna '{}' (columnas: {})".format(
+                name, ", ".join(head)))
+        cols.append(index[name])
+    out, bad = [], 0
+    for row, cells in rows[1:]:
+        vals = []
+        for j in cols:
+            cell = cells[j] if j < len(cells) else ""
+            try:
+                vals.append(float(cell.replace(",", ".")))
+            except ValueError:
+                vals.append(float("nan"))
+        if not all(math.isfinite(v) for v in vals):
+            bad += 1
+        out.append(vals)
+    return out, bad
+
+
+def calibration_report(spec, model, counts, n_rows, n_bad, source="datos"):
+    """Texto para el ingeniero: qué se usó, qué salió y qué conviene revisar."""
+    L = ["Calibración de '{}' con {}".format(spec.name, source),
+         "  capturas leídas: {}; descartadas por valores no válidos: {}".format(n_rows, n_bad)]
+    if spec.speed:
+        used = sum(counts.values())
+        L.append("  fuera de las bandas de velocidad: {}".format(n_rows - n_bad - used))
+    warn = []
+    for k in range(spec.n_bands):
+        band = "banda {}".format(k) if not spec.speed else "banda {} ({} < {} ≤ {})".format(
+            k, "{:g}".format(spec.bands[k]), spec.speed, "{:g}".format(spec.bands[k + 1]))
+        L.append("  {}: {} capturas sanas".format(band, counts[k]))
+        for s in spec.signals:
+            L.append("    {} = {}".format(s, "{:.6g}".format(model["base_{}_{}".format(s, k)])))
+        if counts[k] < FEW_PER_BAND:
+            warn.append("{} tiene solo {} capturas: conviene más tiempo de operación sana en ese "
+                        "régimen".format(band, counts[k]))
+    L.append("  Las líneas base suponen que los datos son de la máquina sana y cubren cada")
+    L.append("  régimen de operación. VRAL no puede comprobarlo.")
+    for w in warn:
+        L.append("  AVISO: " + w)
+    return "\n".join(L) + "\n"
+
+
+def baseline_header(spec, model, source="datos"):
+    """Cabecera C con la línea base calibrada, lista para pasar a la función:
+        v = <nombre>_transition(payload, <NOMBRE>_BASELINE_ARGS, state);"""
+    up = re.sub(r"[^A-Za-z0-9]", "_", spec.name).upper()
+    L = ["/* Línea base de '{}' calibrada por vralc con {}.".format(spec.name, source),
+         " * Regenerar con: vralc <reglas> --data <datos sanos> ...  No editar a mano. */",
+         "#ifndef {}_BASELINE_H".format(up), "#define {}_BASELINE_H".format(up), ""]
+    for f in spec.model_fields():
+        L.append("#define {}_{} {}f".format(up, f.upper(), repr(_f32(model[f]))))
+    L.append("")
+    L.append("/* Los parámetros del modelo en el orden del ABI de {}_transition. */".format(spec.name.lower()))
+    L.append("#define {}_BASELINE_ARGS \\".format(up))
+    names = ["{}_{}".format(up, f.upper()) for f in spec.model_fields()]
+    for i, n in enumerate(names):
+        L.append("    {}{}".format(n, ", \\" if i < len(names) - 1 else ""))
+    L += ["", "#endif", ""]
+    return "\n".join(L)

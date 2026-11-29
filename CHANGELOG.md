@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Calibración de la línea base desde un CSV sano (`vralc --data`).**
+  - **Qué hace:** con la tabla de reglas o el bloque `alarm` y un CSV de la
+    máquina sana, una sola orden calibra la línea base de cada señal y banda
+    y compila.
+  - **Qué escribe:** `<salida>_baseline.h` (con una macro que pasa todos los
+    parámetros en el orden del ABI), `<salida>_baseline.json` y un informe.
+  - **Si falta una banda:** si alguna no tiene 30 capturas sanas, no compila
+    nada.
+  - **Formato:** las columnas se buscan por nombre, el original o el
+    identificador.
+  - **Ejemplo:** `examples/datos_sanos_rodamiento.csv`, con datos sintéticos.
+  - **Dependencias:** `alarm.calibrate_baselines` ya no necesita numpy.
 - **Textos públicos corregidos.** README, landing, whitepaper, `paper.md` y
   `examples/README.md` ya no presentan CWRU como validación del detector.
   - **Qué es CWRU:** una prueba de humo con fallos provocados.

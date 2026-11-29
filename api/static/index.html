@@ -1099,8 +1099,15 @@ verdict := C.motorhealth_transition(
           <li><strong>The false-alarm rate is a simulated figure.</strong> The 58 normal test
               ticks (~5&nbsp;s) cannot confirm one false alarm per day on their own; that needs
               long healthy recordings, which CWRU does not have.</li>
-          <li><strong>No production validation.</strong> All results are on CWRU, an academic
-              benchmark. Field validation on real industrial hardware has not been performed.</li>
+          <li><strong>The built-in Mahalanobis&nbsp;+&nbsp;CUSUM detector did not hold up on run-to-failure data.</strong>
+              In pre-registered tests on NASA IMS, FEMTO and XJTU-SY it raised too many false alarms, and on
+              the two new datasets a plain mean&nbsp;+&nbsp;3σ band on RMS did better (70% of failures
+              detected vs 35%). That band logic compiles in VRAL as-is and reproduces the reference exactly
+              on all 32 runs: VRAL's demonstrated value is compiling your alarm logic deterministically, not
+              a detector of its own
+              (<a href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/vigil/experiment/resultados_rtf_v2.md">results</a>).</li>
+          <li><strong>No production validation.</strong> Results are on CWRU and NASA IMS, academic
+              benchmarks. Field validation on real industrial hardware has not been performed.</li>
           <li><strong>Static model.</strong> VRAL does not retrain or adapt online after deployment.</li>
           <li><strong>Softfloat targets are not constant-time.</strong> Cortex-M0+, bare RISC-V
               without F-extension route float ops through compiler-rt; timing is data-dependent.</li>

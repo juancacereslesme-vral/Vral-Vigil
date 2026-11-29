@@ -1,0 +1,698 @@
+[
+  {
+    "test": "1",
+    "bearing": 1,
+    "failed": null,
+    "method": "VRAL",
+    "first_alarm_h": 170.72277777777776,
+    "lead_h": 656.8361111111111,
+    "n_alarms": 972,
+    "days": 27.37511574074074,
+    "alarms_per_day": 35.5066991937291,
+    "calibration": {
+      "n_ref": 156,
+      "n_cal": 78,
+      "n_eval": 2000,
+      "k": 1.6223063468933105,
+      "h": 5.330772159326588,
+      "oas_rho": 0.025778264085023452,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4350.0
+      },
+      "t_ref_end": 1066904053.0,
+      "t_last": 1069803596.0
+    }
+  },
+  {
+    "test": "1",
+    "bearing": 1,
+    "failed": null,
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 170.5561111111111,
+    "lead_h": 657.0027777777777,
+    "n_alarms": 2000,
+    "days": 27.37511574074074,
+    "alarms_per_day": 73.05905183894876
+  },
+  {
+    "test": "1",
+    "bearing": 1,
+    "failed": null,
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 170.5561111111111,
+    "lead_h": 657.0027777777777,
+    "n_alarms": 2000,
+    "days": 27.37511574074074,
+    "alarms_per_day": 73.05905183894876
+  },
+  {
+    "test": "1",
+    "bearing": 1,
+    "failed": null,
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": 210.88944444444445,
+    "lead_h": 616.6694444444445,
+    "n_alarms": 12,
+    "days": 27.37511574074074,
+    "alarms_per_day": 0.4383543110336926
+  },
+  {
+    "test": "1",
+    "bearing": 2,
+    "failed": null,
+    "method": "VRAL",
+    "first_alarm_h": 170.72277777777776,
+    "lead_h": 656.8361111111111,
+    "n_alarms": 1179,
+    "days": 27.37511574074074,
+    "alarms_per_day": 43.0683110590603,
+    "calibration": {
+      "n_ref": 156,
+      "n_cal": 78,
+      "n_eval": 2000,
+      "k": 1.6223063468933105,
+      "h": 5.339265929010276,
+      "oas_rho": 0.025706698785362248,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4461.538461538462
+      },
+      "t_ref_end": 1066904053.0,
+      "t_last": 1069803596.0
+    }
+  },
+  {
+    "test": "1",
+    "bearing": 2,
+    "failed": null,
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 170.5561111111111,
+    "lead_h": 657.0027777777777,
+    "n_alarms": 2000,
+    "days": 27.37511574074074,
+    "alarms_per_day": 73.05905183894876
+  },
+  {
+    "test": "1",
+    "bearing": 2,
+    "failed": null,
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 170.5561111111111,
+    "lead_h": 657.0027777777777,
+    "n_alarms": 2000,
+    "days": 27.37511574074074,
+    "alarms_per_day": 73.05905183894876
+  },
+  {
+    "test": "1",
+    "bearing": 2,
+    "failed": null,
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": null,
+    "lead_h": null,
+    "n_alarms": 0,
+    "days": 27.37511574074074,
+    "alarms_per_day": 0.0
+  },
+  {
+    "test": "1",
+    "bearing": 3,
+    "failed": "pista interior",
+    "method": "VRAL",
+    "first_alarm_h": 170.5561111111111,
+    "lead_h": 657.0027777777777,
+    "n_alarms": 2000,
+    "days": 27.37511574074074,
+    "alarms_per_day": 73.05905183894876,
+    "calibration": {
+      "n_ref": 156,
+      "n_cal": 78,
+      "n_eval": 2000,
+      "k": 1.6223063468933105,
+      "h": 5.327803411926019,
+      "oas_rho": 0.025701992536962596,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4350.0
+      },
+      "t_ref_end": 1066904053.0,
+      "t_last": 1069803596.0
+    }
+  },
+  {
+    "test": "1",
+    "bearing": 3,
+    "failed": "pista interior",
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 170.5561111111111,
+    "lead_h": 657.0027777777777,
+    "n_alarms": 2000,
+    "days": 27.37511574074074,
+    "alarms_per_day": 73.05905183894876
+  },
+  {
+    "test": "1",
+    "bearing": 3,
+    "failed": "pista interior",
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 170.5561111111111,
+    "lead_h": 657.0027777777777,
+    "n_alarms": 2000,
+    "days": 27.37511574074074,
+    "alarms_per_day": 73.05905183894876
+  },
+  {
+    "test": "1",
+    "bearing": 3,
+    "failed": "pista interior",
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": 208.0561111111111,
+    "lead_h": 619.5027777777777,
+    "n_alarms": 1078,
+    "days": 27.37511574074074,
+    "alarms_per_day": 39.37882894119338
+  },
+  {
+    "test": "1",
+    "bearing": 4,
+    "failed": "elemento rodante",
+    "method": "VRAL",
+    "first_alarm_h": 204.88944444444445,
+    "lead_h": 622.6694444444445,
+    "n_alarms": 493,
+    "days": 27.37511574074074,
+    "alarms_per_day": 18.00905627830087,
+    "calibration": {
+      "n_ref": 156,
+      "n_cal": 78,
+      "n_eval": 2000,
+      "k": 1.6223063468933105,
+      "h": 5.335242039028978,
+      "oas_rho": 0.03448781539879741,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4350.0
+      },
+      "t_ref_end": 1066904053.0,
+      "t_last": 1069803596.0
+    }
+  },
+  {
+    "test": "1",
+    "bearing": 4,
+    "failed": "elemento rodante",
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 219.92222222222222,
+    "lead_h": 607.6366666666667,
+    "n_alarms": 554,
+    "days": 27.37511574074074,
+    "alarms_per_day": 20.23735735938881
+  },
+  {
+    "test": "1",
+    "bearing": 4,
+    "failed": "elemento rodante",
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 210.0561111111111,
+    "lead_h": 617.5027777777777,
+    "n_alarms": 491,
+    "days": 27.37511574074074,
+    "alarms_per_day": 17.93599722646192
+  },
+  {
+    "test": "1",
+    "bearing": 4,
+    "failed": "elemento rodante",
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": 714.4608333333333,
+    "lead_h": 113.09805555555556,
+    "n_alarms": 6,
+    "days": 27.37511574074074,
+    "alarms_per_day": 0.2191771555168463
+  },
+  {
+    "test": "2",
+    "bearing": 1,
+    "failed": "pista exterior",
+    "method": "VRAL",
+    "first_alarm_h": 91.5,
+    "lead_h": 72.33333333333333,
+    "n_alarms": 347,
+    "days": 5.826388888888889,
+    "alarms_per_day": 59.55661501787842,
+    "calibration": {
+      "n_ref": 144,
+      "n_cal": 72,
+      "n_eval": 840,
+      "k": 1.6258467435836792,
+      "h": 5.406384243565803,
+      "oas_rho": 0.02790621735044303,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4578.9473684210525
+      },
+      "t_ref_end": 1076667759.0,
+      "t_last": 1077171759.0
+    }
+  },
+  {
+    "test": "2",
+    "bearing": 1,
+    "failed": "pista exterior",
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 85.33333333333333,
+    "lead_h": 78.5,
+    "n_alarms": 451,
+    "days": 5.826388888888889,
+    "alarms_per_day": 77.40643623361143
+  },
+  {
+    "test": "2",
+    "bearing": 1,
+    "failed": "pista exterior",
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 88.83333333333333,
+    "lead_h": 75.0,
+    "n_alarms": 451,
+    "days": 5.826388888888889,
+    "alarms_per_day": 77.40643623361143
+  },
+  {
+    "test": "2",
+    "bearing": 1,
+    "failed": "pista exterior",
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": 107.83333333333333,
+    "lead_h": 56.0,
+    "n_alarms": 209,
+    "days": 5.826388888888889,
+    "alarms_per_day": 35.87127532777115
+  },
+  {
+    "test": "2",
+    "bearing": 2,
+    "failed": null,
+    "method": "VRAL",
+    "first_alarm_h": 139.33333333333334,
+    "lead_h": 24.5,
+    "n_alarms": 95,
+    "days": 5.826388888888889,
+    "alarms_per_day": 16.30512514898689,
+    "calibration": {
+      "n_ref": 144,
+      "n_cal": 72,
+      "n_eval": 840,
+      "k": 1.6258467435836792,
+      "h": 5.4080518918327645,
+      "oas_rho": 0.028011834933887994,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4578.9473684210525
+      },
+      "t_ref_end": 1076667759.0,
+      "t_last": 1077171759.0
+    }
+  },
+  {
+    "test": "2",
+    "bearing": 2,
+    "failed": null,
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 118.5,
+    "lead_h": 45.333333333333336,
+    "n_alarms": 182,
+    "days": 5.826388888888889,
+    "alarms_per_day": 31.237187127532774
+  },
+  {
+    "test": "2",
+    "bearing": 2,
+    "failed": null,
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 118.5,
+    "lead_h": 45.333333333333336,
+    "n_alarms": 154,
+    "days": 5.826388888888889,
+    "alarms_per_day": 26.43146603098927
+  },
+  {
+    "test": "2",
+    "bearing": 2,
+    "failed": null,
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": null,
+    "lead_h": null,
+    "n_alarms": 0,
+    "days": 5.826388888888889,
+    "alarms_per_day": 0.0
+  },
+  {
+    "test": "2",
+    "bearing": 3,
+    "failed": null,
+    "method": "VRAL",
+    "first_alarm_h": 149.16666666666666,
+    "lead_h": 14.666666666666666,
+    "n_alarms": 35,
+    "days": 5.826388888888889,
+    "alarms_per_day": 6.00715137067938,
+    "calibration": {
+      "n_ref": 144,
+      "n_cal": 72,
+      "n_eval": 840,
+      "k": 1.6258467435836792,
+      "h": 5.392191364756279,
+      "oas_rho": 0.027804387683970443,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4350.0
+      },
+      "t_ref_end": 1076667759.0,
+      "t_last": 1077171759.0
+    }
+  },
+  {
+    "test": "2",
+    "bearing": 3,
+    "failed": null,
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 147.5,
+    "lead_h": 16.333333333333332,
+    "n_alarms": 94,
+    "days": 5.826388888888889,
+    "alarms_per_day": 16.133492252681762
+  },
+  {
+    "test": "2",
+    "bearing": 3,
+    "failed": null,
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 38.666666666666664,
+    "lead_h": 125.16666666666667,
+    "n_alarms": 143,
+    "days": 5.826388888888889,
+    "alarms_per_day": 24.543504171632893
+  },
+  {
+    "test": "2",
+    "bearing": 3,
+    "failed": null,
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": 28.0,
+    "lead_h": 135.83333333333334,
+    "n_alarms": 112,
+    "days": 5.826388888888889,
+    "alarms_per_day": 19.222884386174016
+  },
+  {
+    "test": "2",
+    "bearing": 4,
+    "failed": null,
+    "method": "VRAL",
+    "first_alarm_h": 118.0,
+    "lead_h": 45.833333333333336,
+    "n_alarms": 94,
+    "days": 5.826388888888889,
+    "alarms_per_day": 16.133492252681762,
+    "calibration": {
+      "n_ref": 144,
+      "n_cal": 72,
+      "n_eval": 840,
+      "k": 1.6258467435836792,
+      "h": 5.387732585078238,
+      "oas_rho": 0.027838180947902854,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4350.0
+      },
+      "t_ref_end": 1076667759.0,
+      "t_last": 1077171759.0
+    }
+  },
+  {
+    "test": "2",
+    "bearing": 4,
+    "failed": null,
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 31.166666666666668,
+    "lead_h": 132.66666666666666,
+    "n_alarms": 322,
+    "days": 5.826388888888889,
+    "alarms_per_day": 55.265792610250294
+  },
+  {
+    "test": "2",
+    "bearing": 4,
+    "failed": null,
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 108.83333333333333,
+    "lead_h": 55.0,
+    "n_alarms": 295,
+    "days": 5.826388888888889,
+    "alarms_per_day": 50.63170441001191
+  },
+  {
+    "test": "2",
+    "bearing": 4,
+    "failed": null,
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": 155.83333333333334,
+    "lead_h": 8.0,
+    "n_alarms": 11,
+    "days": 5.826388888888889,
+    "alarms_per_day": 1.8879618593563765
+  },
+  {
+    "test": "3",
+    "bearing": 1,
+    "failed": null,
+    "method": "VRAL",
+    "first_alarm_h": 26.25,
+    "lead_h": 1047.0025,
+    "n_alarms": 962,
+    "days": 43.715381944444445,
+    "alarms_per_day": 22.005984100117313,
+    "calibration": {
+      "n_ref": 145,
+      "n_cal": 72,
+      "n_eval": 6179,
+      "k": 1.6258467435836792,
+      "h": 8.291062407264388,
+      "oas_rho": 0.02785024899415695,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": 4350.0,
+        "gaussian_hotelling_t2": 174000.0
+      },
+      "t_ref_end": 1078478566.0,
+      "t_last": 1082256175.0
+    }
+  },
+  {
+    "test": "3",
+    "bearing": 1,
+    "failed": null,
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 1048.0858333333333,
+    "lead_h": 25.166666666666668,
+    "n_alarms": 143,
+    "days": 43.715381944444445,
+    "alarms_per_day": 3.2711597986660874
+  },
+  {
+    "test": "3",
+    "bearing": 1,
+    "failed": null,
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 24.083333333333332,
+    "lead_h": 1049.1691666666666,
+    "n_alarms": 4329,
+    "days": 43.715381944444445,
+    "alarms_per_day": 99.02692845052792
+  },
+  {
+    "test": "3",
+    "bearing": 1,
+    "failed": null,
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": null,
+    "lead_h": null,
+    "n_alarms": 0,
+    "days": 43.715381944444445,
+    "alarms_per_day": 0.0
+  },
+  {
+    "test": "3",
+    "bearing": 2,
+    "failed": null,
+    "method": "VRAL",
+    "first_alarm_h": 25.083333333333332,
+    "lead_h": 1048.1691666666666,
+    "n_alarms": 1816,
+    "days": 43.715381944444445,
+    "alarms_per_day": 41.54144191872458,
+    "calibration": {
+      "n_ref": 145,
+      "n_cal": 72,
+      "n_eval": 6179,
+      "k": 1.6258467435836792,
+      "h": 7.526838677638565,
+      "oas_rho": 0.027920632922226848,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": 4350.0,
+        "gaussian_hotelling_t2": 174000.0
+      },
+      "t_ref_end": 1078478566.0,
+      "t_last": 1082256175.0
+    }
+  },
+  {
+    "test": "3",
+    "bearing": 2,
+    "failed": null,
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 270.12611111111113,
+    "lead_h": 803.1263888888889,
+    "n_alarms": 168,
+    "days": 43.715381944444445,
+    "alarms_per_day": 3.8430408823489697
+  },
+  {
+    "test": "3",
+    "bearing": 2,
+    "failed": null,
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 24.083333333333332,
+    "lead_h": 1049.1691666666666,
+    "n_alarms": 6112,
+    "days": 43.715381944444445,
+    "alarms_per_day": 139.81348733879108
+  },
+  {
+    "test": "3",
+    "bearing": 2,
+    "failed": null,
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": null,
+    "lead_h": null,
+    "n_alarms": 0,
+    "days": 43.715381944444445,
+    "alarms_per_day": 0.0
+  },
+  {
+    "test": "3",
+    "bearing": 3,
+    "failed": "pista exterior",
+    "method": "VRAL",
+    "first_alarm_h": 43.75,
+    "lead_h": 1029.5025,
+    "n_alarms": 457,
+    "days": 43.715381944444445,
+    "alarms_per_day": 10.453986209723091,
+    "calibration": {
+      "n_ref": 145,
+      "n_cal": 72,
+      "n_eval": 6179,
+      "k": 1.6258467435836792,
+      "h": 5.3893804441077915,
+      "oas_rho": 0.027871718439748915,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": null,
+        "gaussian_hotelling_t2": 4350.0
+      },
+      "t_ref_end": 1078478566.0,
+      "t_last": 1082256175.0
+    }
+  },
+  {
+    "test": "3",
+    "bearing": 3,
+    "failed": "pista exterior",
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 760.0697222222223,
+    "lead_h": 313.1827777777778,
+    "n_alarms": 369,
+    "days": 43.715381944444445,
+    "alarms_per_day": 8.440964795159344
+  },
+  {
+    "test": "3",
+    "bearing": 3,
+    "failed": "pista exterior",
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 63.916666666666664,
+    "lead_h": 1009.3358333333333,
+    "n_alarms": 362,
+    "days": 43.715381944444445,
+    "alarms_per_day": 8.280838091728137
+  },
+  {
+    "test": "3",
+    "bearing": 3,
+    "failed": "pista exterior",
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": 1048.4191666666666,
+    "lead_h": 24.833333333333332,
+    "n_alarms": 36,
+    "days": 43.715381944444445,
+    "alarms_per_day": 0.8235087605033506
+  },
+  {
+    "test": "3",
+    "bearing": 4,
+    "failed": null,
+    "method": "VRAL",
+    "first_alarm_h": 41.583333333333336,
+    "lead_h": 1031.6691666666666,
+    "n_alarms": 941,
+    "days": 43.715381944444445,
+    "alarms_per_day": 21.525603989823693,
+    "calibration": {
+      "n_ref": 145,
+      "n_cal": 72,
+      "n_eval": 6179,
+      "k": 1.6258467435836792,
+      "h": 5.397135981268477,
+      "oas_rho": 0.027858076302771474,
+      "arl0_estimate": {
+        "empirical_block_bootstrap": 87000.0,
+        "gaussian_hotelling_t2": 4350.0
+      },
+      "t_ref_end": 1078478566.0,
+      "t_last": 1082256175.0
+    }
+  },
+  {
+    "test": "3",
+    "bearing": 4,
+    "failed": null,
+    "method": "B1 media+3σ RMS",
+    "first_alarm_h": 343.62611111111113,
+    "lead_h": 729.6263888888889,
+    "n_alarms": 342,
+    "days": 43.715381944444445,
+    "alarms_per_day": 7.823333224781831
+  },
+  {
+    "test": "3",
+    "bearing": 4,
+    "failed": null,
+    "method": "B2 T² Hotelling",
+    "first_alarm_h": 24.25,
+    "lead_h": 1049.0025,
+    "n_alarms": 2117,
+    "days": 43.715381944444445,
+    "alarms_per_day": 48.42689016626648
+  },
+  {
+    "test": "3",
+    "bearing": 4,
+    "failed": null,
+    "method": "B3 Isolation Forest",
+    "first_alarm_h": 1073.2525,
+    "lead_h": 0.0,
+    "n_alarms": 1,
+    "days": 43.715381944444445,
+    "alarms_per_day": 0.022875243347315295
+  }
+]

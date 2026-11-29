@@ -1,0 +1,18 @@
+femto 144 rms_uni {"detected": 14, "n_failed": 16, "runs_with_fa": 7, "n_runs": 16, "lead_median_h": 0.3138888888888889, "fa_episodes_per_day": 7.751196172248805} 283 s
+femto 144 rms_uni_diag {"detected": 14, "n_failed": 16, "runs_with_fa": 7, "n_runs": 16, "lead_median_h": 0.3111111111111111, "fa_episodes_per_day": 7.751196172248805} 300 s
+femto 144 k1.5 {"detected": 6, "n_failed": 16, "runs_with_fa": 13, "n_runs": 16, "lead_median_h": 0.5416666666666666, "fa_episodes_per_day": 13.779904306220097} 294 s
+femto 144 rms_uni_pc {"detected": 14, "n_failed": 16, "runs_with_fa": 8, "n_runs": 16, "lead_median_h": 0.55, "fa_episodes_per_day": 8.612440191387561} 587 s
+femto 144 rms_uni_pc_k1 {"detected": 14, "n_failed": 16, "runs_with_fa": 8, "n_runs": 16, "lead_median_h": 0.55, "fa_episodes_per_day": 8.612440191387561} 903 s
+femto 144 v2 {"detected": 7, "n_failed": 16, "runs_with_fa": 13, "n_runs": 16, "lead_median_h": 0.5444444444444444, "fa_episodes_per_day": 12.057416267942585} 154 s
+femto 144 B1 {"detected": 12, "n_failed": 16, "runs_with_fa": 10, "n_runs": 16, "lead_median_h": 0.5611111111111111, "fa_episodes_per_day": 12.918660287081341} 1 s
+femto 144 base {"detected": 7, "n_failed": 16, "runs_with_fa": 13, "n_runs": 16, "lead_median_h": 0.5444444444444444, "fa_episodes_per_day": 12.057416267942585} 154 s
+femto 144 rms {"detected": 7, "n_failed": 16, "runs_with_fa": 14, "n_runs": 16, "lead_median_h": 0.5444444444444444, "fa_episodes_per_day": 12.057416267942585} 158 s
+femto 144 uni {"detected": 11, "n_failed": 16, "runs_with_fa": 12, "n_runs": 16, "lead_median_h": 0.7166666666666667, "fa_episodes_per_day": 14.641148325358854} 161 s
+femto 144 diag {"detected": 5, "n_failed": 16, "runs_with_fa": 13, "n_runs": 16, "lead_median_h": 0.5472222222222223, "fa_episodes_per_day": 12.057416267942585} 218 s
+femto 144 ratio1.5 {"detected": 13, "n_failed": 16, "runs_with_fa": 9, "n_runs": 16, "lead_median_h": 0.14166666666666666, "fa_episodes_per_day": 10.334928229665072} 1 s
+femto 144 ratio2 {"detected": 14, "n_failed": 16, "runs_with_fa": 6, "n_runs": 16, "lead_median_h": 0.275, "fa_episodes_per_day": 6.028708133971293} 1 s
+femto 144 lcusum {"detected": 14, "n_failed": 16, "runs_with_fa": 6, "n_runs": 16, "lead_median_h": 0.55, "fa_episodes_per_day": 6.028708133971293} 1 s
+diag femto hecho
+femto ensayos: 17
+xjtu ensayos: 15
+idéntico al .so

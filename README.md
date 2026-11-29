@@ -188,6 +188,21 @@ What remains demonstrated is the compiler:
 
 Details:
 [`vigil/experiment/resultados_rtf_v2.md`](vigil/experiment/resultados_rtf_v2.md).
+
+A post-hoc analysis
+([`analisis_fallos_v2.md`](vigil/experiment/analisis_fallos_v2.md)) finds
+the cause and what to test next:
+
+- **Cause.** The threshold is set in standard deviations of a
+  minutes-long baseline, and healthy run-in shifts the level by about that
+  much.
+- **Best variant.** A physical threshold (alarm when RMS doubles its
+  baseline, +6 dB) caught 21 of 23 failures, with false alarms in 6 of 23
+  runs. It already compiles with `band_4d.vral`.
+
+This is exploratory. It is not a claim until a pre-registered test on
+unseen data confirms it.
+
 The same kernel, compiled for Cortex-M4F, reproduces every verdict in
 QEMU ([`examples/firmware/qemu_cortex_m4/`](examples/firmware/qemu_cortex_m4/)).
 

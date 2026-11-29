@@ -113,15 +113,17 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
         target_flags = ["--target={}".format(target)]
     target_flags += TARGET_EXTRA_FLAGS.get(target_str, [])
 
-    # Bare-metal: sin dynamic linker → emitir .o en vez de .so
+    # Bare-metal: sin dynamic linker → emitir .o en vez de .so. El IR es el de
+    # librería (ABI <dominio>_transition del .h). Antes se forzaba emit_lib=False:
+    # el .o traía el main de prueba (printf → puts sin resolver, choca con el
+    # main del firmware) y NO traía la función que declara el header.
     baremetal = _is_baremetal(target_str)
     if baremetal:
-        emit_lib = False
         bin_path = os.path.splitext(output_path or base)[0] + ".o"
 
     if len(programs) == 1:
         # Paso 4a: dominio único — camino existente
-        ir = generate(programs[0], emit_lib=emit_lib, target=target_str)
+        ir = generate(programs[0], emit_lib=emit_lib or baremetal, target=target_str)
         with open(ll_path, "w") as f:
             f.write(ir)
         if emit_ir:

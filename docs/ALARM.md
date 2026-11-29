@@ -1,4 +1,4 @@
-# Bloque `alarm`: reglas de alarma con persistencia, histéresis y velocidad
+# Reglas de alarma: tabla de reglas y bloque `alarm`
 
 **Estado:** prototipo. Compila y pasa sus tests. La comparación bit a bit con
 el binario solo corre donde hay clang (CI). La línea base por banda de
@@ -36,6 +36,65 @@ Esto responde a dos resultados del análisis
 - **Una sola línea base no sirve si la máquina cambia de régimen.** Un
   rodamiento sano a 800 rpm vibra más que a 600 rpm.
 
+## La forma más fácil: una tabla de reglas
+
+No hace falta programar. Se rellena una hoja de cálculo, se guarda como CSV y
+se le da a `vralc`, que reconoce la tabla por su contenido y no por la
+extensión:
+
+```
+nombre;Rodamiento motor 3
+tick;10 s
+velocidad;rpm
+bandas;500;700;900;1100
+
+señal;alerta;durante;peligro;durante;despeje;durante
+RMS horizontal;2;1 min;4;30 s;1,5;10 min
+RMS vertical;2;1 min;4;30 s;1,5;10 min
+RMS axial;2,5;2 min;;;1,5;10 min
+```
+
+```bash
+vralc examples/reglas_rodamiento.csv --emit-lib     # .so + .h
+vralc examples/reglas_rodamiento.csv --emit-alarm   # el bloque alarm que se genera
+vralc examples/reglas_rodamiento.csv --emit-core    # el dominio del núcleo
+```
+
+- **Ajustes:** filas `clave;valor` encima de las reglas.
+
+  | Clave | Valor |
+  |---|---|
+  | `tick` | Obligatorio: cada cuánto llega una captura (`10 s`, `1 min`). |
+  | `nombre` | Opcional, por defecto "Alarma". |
+  | `velocidad` + `bandas` | Opcionales, siempre juntas: la columna de velocidad y los bordes de sus bandas. |
+
+- **Reglas:** la fila que empieza por `señal` es la cabecera, y cada fila
+  siguiente es un punto de medida.
+  - **Columnas de nivel:** `alerta`, `peligro` (opcional) y `despeje`, con
+    el factor sobre la línea base.
+  - **Columnas de duración:** `durante` se aplica al nivel que tiene a su
+    izquierda. También vale `alerta durante`, `retardo despeje`…
+  - **Celdas vacías:** un nivel vacío no se usa en ese punto, y una duración
+    vacía significa "inmediato".
+  - **Unidades:** `s`, `min`, `h` o `capturas` (también `segundos`,
+    `minutos`…).
+- **Lo que acepta tal cual de Excel:**
+  - el separador `;` y la coma decimal de la configuración española (también
+    `,` y el tabulador);
+  - el BOM del principio del archivo, y la codificación Windows-1252 en la
+    que Excel en español guarda "CSV (delimitado por comas)". La API, en
+    cambio, exige UTF-8: hay que elegir "CSV UTF-8" al guardar;
+  - comentarios con `#`;
+  - nombres de señal con espacios o tildes. Se convierten en identificadores
+    (`RMS horizontal` pasa a `rms_horizontal`), y el bloque generado guarda
+    el original en un comentario.
+- **Errores:** dan la fila y el motivo, por ejemplo "fila 9: el despeje (3.0)
+  no puede estar por encima de la alerta (2.0)".
+- **Cada fila es un punto independiente** (ver "Reglas por punto" en la
+  semántica), como un punto de medida en un sistema de monitorización: sus
+  umbrales, sus tiempos y su enclavamiento son suyos. El veredicto es el
+  peor de todos los puntos.
+
 ## Cómo se compila
 
 - **Se traduce a un dominio del núcleo de VRAL.** El parser, el verificador,
@@ -68,6 +127,7 @@ Esto responde a dos resultados del análisis
 | `alert when any > f x baseline [for d]` | Alerta si alguna señal supera f veces su línea base durante d. |
 | `danger when any > f x baseline [for d]` | Opcional. Peligro; f debe ser mayor que el de la alerta. |
 | `clear when all < f x baseline [for d]` | Despeje si todas quedan por debajo de f veces durante d. f no puede superar al de la alerta. |
+| `point s alert > f x baseline [for d], [danger > f x baseline [for d],] clear < f x baseline [for d]` | Reglas de la señal s, en vez de las comunes. Si un bloque usa `point`, cada señal necesita el suyo, y no se mezcla con `alert`/`danger`/`clear` comunes. Es lo que genera la tabla. |
 | `end` | Última línea. |
 
 - **Duraciones:** `s`, `min`, `h` o `ticks`.
@@ -114,6 +174,25 @@ Esto responde a dos resultados del análisis
    4. FUERA_DE_RANGO si no `en_rango`;
    5. NORMAL.
 
+**Reglas por punto (`point`, tablas):** se aplican los pasos 1–6 a cada
+señal i por separado, con sus factores y duraciones:
+- La validez es la de su propia señal: `ok_i` = `s_i` finita. Una señal
+  inválida no reinicia los contadores de las demás.
+- El cociente es `r_i` en lugar de `hi`.
+- Los contadores y los enclavamientos de cada punto son suyos:
+  `ca_i`, `cd_i`, `cc_i`, `aa_i`, `ad_i`.
+- El veredicto sigue la misma precedencia:
+  1. PELIGRO si algún `ad_i`;
+  2. ALERTA si algún `aa_i`;
+  3. INVALIDO si alguna componente de `x` no es finita;
+  4. FUERA_DE_RANGO;
+  5. NORMAL.
+- **Diferencia con las reglas comunes:** con reglas comunes, "alguna señal
+  por encima" cuenta seguidas aunque se vayan turnando; por punto, la misma
+  señal tiene que superar su umbral seguida.
+- **Para saber qué punto alarma,** se leen sus campos `aa_<señal>` y
+  `ad_<señal>` en el estado.
+
 **Consecuencias que conviene saber:**
 - **Los umbrales son estrictos:** exactamente 2× no supera "> 2 x".
 - **Una captura inválida o fuera de rango rompe la persistencia,** porque
@@ -139,6 +218,9 @@ int8_t rodamiento_transition(float* payload,            // [rms_h, rms_v, rpm]
                              float* state);              // float[5], a 0.0 al empezar
 ```
 
+Con reglas por punto, el estado tiene 3 campos por punto sin peligro y 5 por
+punto con peligro, en el orden de las señales. El `.h` los lista.
+
 **Calibración:** `alarm.calibrate_baselines(spec, X)` calcula cada
 `base_<señal>_<banda>` como la media de esa señal en las capturas sanas de
 esa banda. Exige un mínimo de capturas por banda (30 por defecto) y falla si
@@ -148,11 +230,11 @@ alguna banda no tiene datos. Todavía no está en `vralc-calibrate`.
 
 | Qué | Cómo | Dónde |
 |---|---|---|
-| A1–A4 sobre el binario | `verify_axioms.py` incluye `examples/alarm_rodamiento.vral` en los cinco targets | CI |
+| A1–A4 sobre el binario | `verify_axioms.py` incluye `examples/alarm_rodamiento.vral` y `examples/reglas_rodamiento.csv` en los cinco targets | CI |
 | Sin saltos en el IR de `@transition` (x86-64, Cortex-M4F, Cortex-M0+) | `test_alarm.py` | local y CI |
-| La traducción hace lo que dice la semántica | `alarm.Reference` implementa la semántica de arriba sin pasar por la traducción. El `.so` compilado y la referencia procesan 20 000 capturas y deben dar el mismo veredicto y el mismo estado, bit a bit, en cada una. Las capturas cubren umbrales exactos, bordes de banda, NaN, inf y velocidad fuera de rango | CI (necesita clang) |
+| La traducción hace lo que dice la semántica | `alarm.Reference` implementa la semántica de arriba sin pasar por la traducción. El `.so` compilado y la referencia procesan 20 000 capturas y deben dar el mismo veredicto y el mismo estado, bit a bit, en cada una. Las capturas cubren umbrales exactos, bordes de banda, NaN, inf y velocidad fuera de rango. Se hace con cuatro especificaciones: el ejemplo, reglas comunes sin velocidad, la tabla de ejemplo y reglas por punto sin velocidad | CI (necesita clang) |
 | Literales | Se emiten como el float32 exacto que usa la referencia; LLVM rechazaría `1.1` | `test_alarm.py` |
-| Errores de sintaxis con mensaje y línea | 15 casos | `test_alarm.py` |
+| Errores con mensaje, línea o fila | 15 del bloque, 7 de `point` y 15 de la tabla | `test_alarm.py` |
 
 **Lo que no está cubierto todavía:**
 - **El backend C** (`cgen.py`) también traduce `ind`, pero no se compara con

@@ -3,15 +3,25 @@
 ingeniero de mantenimiento, con persistencia, histéresis y línea base por
 banda de velocidad.
 
-    alarm Rodamiento
-        signals rms_h rms_v
-        speed   rpm
-        tick    10 s
-        bands   500 700 900
-        alert   when any > 2 x baseline for 5 min
-        danger  when any > 4 x baseline for 1 min
-        clear   when all < 1.5 x baseline for 10 min
-    end
+Dos formas de escribir las reglas:
+
+  - comunes a todas las señales:
+
+        alarm Rodamiento
+            signals rms_h rms_v
+            speed   rpm
+            tick    10 s
+            bands   500 700 900
+            alert   when any > 2 x baseline for 5 min
+            danger  when any > 4 x baseline for 1 min
+            clear   when all < 1.5 x baseline for 10 min
+        end
+
+  - por punto de medida, cada señal con sus umbrales y tiempos:
+
+            point rms_h alert > 2 x baseline for 1 min, clear < 1.5 x baseline for 10 min
+
+    Es la forma en que se traduce una tabla de reglas (rules_table.py).
 
 El bloque se traduce (`to_core`) a un dominio del núcleo de VRAL. El
 compilador, el verificador y la comprobación de axiomas sobre el binario no
@@ -37,14 +47,17 @@ except ImportError:  # importado como paquete (vralc.alarm)
 
 _UNITS = {"s": 1.0, "min": 60.0, "h": 3600.0}
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_RESERVED = set(_CORE_KEYWORDS) | {"c", "model", "baseline", "any", "all", "when", "for", "x"}
+_RESERVED = set(_CORE_KEYWORDS) | {"c", "model", "baseline", "any", "all", "when", "for", "x",
+                                   "point", "alert", "danger", "clear"}
 
 # Veredictos, en este orden (código 1..n en el ABI). La precedencia de las
 # reglas es otra: ver to_core / Reference.step.
 NORMAL, ALERTA, PELIGRO, INVALIDO, FUERA_DE_RANGO = (
     "NORMAL", "ALERTA", "PELIGRO", "INVALIDO", "FUERA_DE_RANGO")
 
-# Estado (por orden en el struct que reserva quien llama; todo a 0.0 al empezar)
+# Estado de las reglas comunes (por orden en el struct que reserva quien llama;
+# todo a 0.0 al empezar). Con reglas por punto, los mismos campos llevan el
+# sufijo _<señal> (ver AlarmSpec.state_fields).
 STATE_FIELDS = ("ca", "cd", "cc", "aa", "ad")
 #   ca: capturas seguidas por encima del umbral de alerta (satura en n_alerta)
 #   cd: ídem para peligro
@@ -84,6 +97,14 @@ class Rule:
         self.factor, self.ticks, self.duration_s, self.line = factor, ticks, duration_s, line
 
 
+class Point:
+    """Reglas de una señal: alerta, peligro (opcional) y despeje."""
+    __slots__ = ("alert", "danger", "clear", "line")
+
+    def __init__(self, alert, danger, clear, line):
+        self.alert, self.danger, self.clear, self.line = alert, danger, clear, line
+
+
 class AlarmSpec:
     def __init__(self):
         self.name = None
@@ -91,9 +112,10 @@ class AlarmSpec:
         self.speed = None
         self.tick_s = None
         self.bands = None          # bordes e0 < e1 < ... < eK (K bandas)
-        self.alert = None
+        self.alert = None          # reglas comunes...
         self.danger = None
         self.clear = None
+        self.points = None         # ... o por punto: {señal: Point}, en el orden de signals
 
     @property
     def n_bands(self):
@@ -104,9 +126,15 @@ class AlarmSpec:
         return list(self.signals) + ([self.speed] if self.speed else [])
 
     @property
+    def has_danger(self):
+        if self.points is not None:
+            return any(p.danger for p in self.points.values())
+        return self.danger is not None
+
+    @property
     def verdicts(self):
         v = [NORMAL, ALERTA]
-        if self.danger:
+        if self.has_danger:
             v.append(PELIGRO)
         v.append(INVALIDO)
         if self.speed:
@@ -116,6 +144,16 @@ class AlarmSpec:
     def model_fields(self):
         """Parámetros del modelo, en el orden del ABI: base_<señal>_<banda>."""
         return ["base_{}_{}".format(s, k) for s in self.signals for k in range(self.n_bands)]
+
+    def state_fields(self):
+        """Campos del estado, en el orden del struct del ABI."""
+        if self.points is None:
+            return list(STATE_FIELDS)
+        out = []
+        for s, p in self.points.items():
+            out += ["ca_" + s] + (["cd_" + s] if p.danger else []) + ["cc_" + s, "aa_" + s] + \
+                   (["ad_" + s] if p.danger else [])
+        return out
 
 
 # ── Parser ───────────────────────────────────────────────────────────────────
@@ -158,29 +196,83 @@ def _duration(toks, line):
     return v * _UNITS[toks[1]], None
 
 
+def _factor_and_duration(toks, line):
+    """'<f> x baseline [for <n> <unidad>]' (también '<f> x') -> (f, segundos, ticks)."""
+    if len(toks) < 2 or toks[1] not in ("x", "×"):
+        raise AlarmError("línea {}: se esperaba '<factor> x baseline'".format(line))
+    f = _number(toks[0], line, "el factor")
+    if f <= 0:
+        raise AlarmError("línea {}: el factor debe ser positivo".format(line))
+    rest = toks[2:]
+    if rest and rest[0] == "baseline":
+        rest = rest[1:]
+    dur_s, ticks = 0.0, None
+    if rest:
+        if rest[0] != "for":
+            raise AlarmError("línea {}: se esperaba 'for <duración>' tras el factor".format(line))
+        dur_s, ticks = _duration(rest[1:], line)
+    return f, dur_s, ticks
+
+
 def _rule(toks, line, kind):
     # <kind> when any|all >|< <f> x baseline [for <n> <unidad>]
     quant, op = ("all", "<") if kind == "clear" else ("any", ">")
     head = ["when", quant, op]
     if toks[1:4] != head:
         raise AlarmError("línea {}: se esperaba '{} {}'".format(line, kind, " ".join(head)))
-    if len(toks) < 7 or toks[5] not in ("x", "×") or toks[6] != "baseline":
+    if len(toks) < 7 or toks[6] != "baseline":
         raise AlarmError("línea {}: se esperaba '<factor> x baseline'".format(line))
-    f = _number(toks[4], line, "el factor")
-    if f <= 0:
-        raise AlarmError("línea {}: el factor debe ser positivo".format(line))
-    rest = toks[7:]
-    dur_s, ticks = 0.0, None
-    if rest:
-        if rest[0] != "for":
-            raise AlarmError("línea {}: se esperaba 'for <duración>' tras 'baseline'".format(line))
-        dur_s, ticks = _duration(rest[1:], line)
-    return f, dur_s, ticks
+    return _factor_and_duration(toks[4:], line)
+
+
+def _point(toks, line):
+    # point <señal> alert > f x baseline [for d], [danger > f x ... ,] clear < f x ...
+    if len(toks) < 3:
+        raise AlarmError("línea {}: se esperaba 'point <señal> alert > ..., clear < ...'".format(line))
+    sig = toks[1]
+    clauses = " ".join(toks[2:]).split(",")
+    out = {}
+    for cl in clauses:
+        t = cl.split()
+        if not t:
+            raise AlarmError("línea {}: cláusula vacía en 'point {}'".format(line, sig))
+        kind = t[0]
+        if kind not in ("alert", "danger", "clear"):
+            raise AlarmError("línea {}: '{}' no es alert, danger ni clear".format(line, kind))
+        if kind in out:
+            raise AlarmError("línea {}: '{}' repetido en 'point {}'".format(line, kind, sig))
+        op = "<" if kind == "clear" else ">"
+        if len(t) < 2 or t[1] != op:
+            raise AlarmError("línea {}: se esperaba '{} {}' en 'point {}'".format(line, kind, op, sig))
+        out[kind] = _factor_and_duration(t[2:], line)
+    for kind in ("alert", "clear"):
+        if kind not in out:
+            raise AlarmError("línea {}: falta '{}' en 'point {}'".format(line, kind, sig))
+    return sig, out
+
+
+def _to_rule(spec, raw, line):
+    f, dur_s, ticks = raw
+    n = ticks if ticks is not None else max(1, math.ceil(dur_s / spec.tick_s - 1e-9))
+    n = max(1, n)
+    if n > 1 << 24:
+        raise AlarmError("línea {}: la duración supera 2^24 capturas".format(line))
+    return Rule(f, n, dur_s if ticks is None else ticks * spec.tick_s, line)
+
+
+def _check_order(alert, danger, clear, where=""):
+    if clear.factor > alert.factor:
+        raise AlarmError("línea {}: el despeje{} ({}x) no puede estar por encima de la alerta ({}x)"
+                         .format(clear.line, where, clear.factor, alert.factor))
+    if danger and danger.factor <= alert.factor:
+        raise AlarmError("línea {}: el peligro{} ({}x) debe estar por encima de la alerta ({}x)"
+                         .format(danger.line, where, danger.factor, alert.factor))
 
 
 def parse_alarm(text):
     spec = AlarmSpec()
     pending = {}
+    points = {}
     ended = False
     for i, raw in enumerate(text.splitlines(), start=1):
         s = _strip(raw)
@@ -228,6 +320,11 @@ def parse_alarm(text):
             spec.bands = edges
         elif kw in ("alert", "danger", "clear"):
             pending[kw] = (_rule(toks, i, kw), i)
+        elif kw == "point":
+            sig, rules = _point(toks, i)
+            if sig in points:
+                raise AlarmError("línea {}: la señal '{}' ya tiene 'point'".format(i, sig))
+            points[sig] = (rules, i)
         else:
             raise AlarmError("línea {}: '{}' no se reconoce".format(i, kw))
     if spec.name is None:
@@ -242,21 +339,31 @@ def parse_alarm(text):
         raise AlarmError("'speed' y 'bands' van juntos: la velocidad elige la banda de la línea base")
     if spec.speed in spec.signals:
         raise AlarmError("la velocidad no puede ser también una señal")
+    if points and pending:
+        raise AlarmError("reglas comunes (alert/danger/clear) y 'point' no se mezclan en un bloque")
+    if points:
+        unknown = [s for s in points if s not in spec.signals]
+        if unknown:
+            raise AlarmError("línea {}: 'point {}' no es una señal declarada".format(
+                points[unknown[0]][1], unknown[0]))
+        missing = [s for s in spec.signals if s not in points]
+        if missing:
+            raise AlarmError("las señales {} no tienen 'point': cada señal necesita sus reglas".format(
+                ", ".join(missing)))
+        spec.points = {}
+        for s in spec.signals:
+            rules, line = points[s]
+            r = {k: _to_rule(spec, v, line) for k, v in rules.items()}
+            p = Point(r["alert"], r.get("danger"), r["clear"], line)
+            _check_order(p.alert, p.danger, p.clear, " de '{}'".format(s))
+            spec.points[s] = p
+        return spec
     for kw in ("alert", "clear"):
         if kw not in pending:
             raise AlarmError("falta '{}'".format(kw))
-    for kw, ((f, dur_s, ticks), line) in pending.items():
-        n = ticks if ticks is not None else max(1, math.ceil(dur_s / spec.tick_s - 1e-9))
-        n = max(1, n)
-        if n > 1 << 24:
-            raise AlarmError("línea {}: la duración supera 2^24 capturas".format(line))
-        setattr(spec, kw, Rule(f, n, dur_s if ticks is None else ticks * spec.tick_s, line))
-    if spec.clear.factor > spec.alert.factor:
-        raise AlarmError("línea {}: el despeje ({}x) no puede estar por encima de la alerta ({}x)"
-                         .format(spec.clear.line, spec.clear.factor, spec.alert.factor))
-    if spec.danger and spec.danger.factor <= spec.alert.factor:
-        raise AlarmError("línea {}: el peligro ({}x) debe estar por encima de la alerta ({}x)"
-                         .format(spec.danger.line, spec.danger.factor, spec.alert.factor))
+    for kw, (raw, line) in pending.items():
+        setattr(spec, kw, _to_rule(spec, raw, line))
+    _check_order(spec.alert, spec.danger, spec.clear)
     return spec
 
 
@@ -291,47 +398,65 @@ def to_core(spec):
         w("        {} Float32".format(f))
     w("    end")
     w("    state Alarm")
-    for f in STATE_FIELDS:
+    for f in spec.state_fields():
         w("        {} Float32".format(f))
     w("    end")
     w("    transition c")
-    # Validez: 1.0 si toda la captura es finita
-    w("        ok = 1.0 - ind(anynonfinite(c.payload))")
     if spec.speed:
         v = "c.payload[{}]".format(len(spec.signals))
         e = spec.bands
         w("        inr = ind({v} > {a}) * ind({v} <= {b})".format(v=v, a=_f(e[0]), b=_f(e[-1])))
         for k in range(K):
             w("        b{k} = ind({v} > {a}) * ind({v} <= {b})".format(k=k, v=v, a=_f(e[k]), b=_f(e[k + 1])))
-        w("        go = ok * inr")
-    else:
-        w("        go = ok")
-    ratios = []
-    for s in spec.signals:
+
+    def ratio(s):
         if spec.speed:
             terms = " + ".join("model.base_{}_{} * b{}".format(s, k, k) for k in range(K))
             w("        base_{} = {}".format(s, terms))
         else:
             w("        base_{} = model.base_{}_0".format(s, s))
         w("        r_{s} = c.payload[{i}] / base_{s}".format(s=s, i=sig_idx[s]))
-        ratios.append("r_" + s)
-    hi = ratios[-1]
-    for r in reversed(ratios[:-1]):
-        hi = "max({}, {})".format(r, hi)
-    w("        hi = {}".format(hi))
-    w("        state.ca := go * ind(hi > {f}) * min(state.ca + 1.0, {n})".format(
-        f=_f(spec.alert.factor), n=_f(spec.alert.ticks)))
-    if spec.danger:
-        w("        state.cd := go * ind(hi > {f}) * min(state.cd + 1.0, {n})".format(
-            f=_f(spec.danger.factor), n=_f(spec.danger.ticks)))
-    w("        state.cc := go * ind(hi < {f}) * min(state.cc + 1.0, {n})".format(
-        f=_f(spec.clear.factor), n=_f(spec.clear.ticks)))
-    w("        clr = ind(state.cc >= {})".format(_f(spec.clear.ticks)))
-    w("        state.aa := max(ind(state.ca >= {}), state.aa * (1.0 - clr))".format(_f(spec.alert.ticks)))
-    if spec.danger:
-        w("        state.ad := max(ind(state.cd >= {}), state.ad * (1.0 - clr))".format(_f(spec.danger.ticks)))
-        w("        state.ad > 0.5 -> {}".format(PELIGRO))
-    w("        state.aa > 0.5 -> {}".format(ALERTA))
+        return "r_" + s
+
+    def counters(go, x, sfx, alert, danger, clear):
+        w("        state.ca{sf} := {go} * ind({x} > {f}) * min(state.ca{sf} + 1.0, {n})".format(
+            sf=sfx, go=go, x=x, f=_f(alert.factor), n=_f(alert.ticks)))
+        if danger:
+            w("        state.cd{sf} := {go} * ind({x} > {f}) * min(state.cd{sf} + 1.0, {n})".format(
+                sf=sfx, go=go, x=x, f=_f(danger.factor), n=_f(danger.ticks)))
+        w("        state.cc{sf} := {go} * ind({x} < {f}) * min(state.cc{sf} + 1.0, {n})".format(
+            sf=sfx, go=go, x=x, f=_f(clear.factor), n=_f(clear.ticks)))
+        w("        clr{sf} = ind(state.cc{sf} >= {n})".format(sf=sfx, n=_f(clear.ticks)))
+        w("        state.aa{sf} := max(ind(state.ca{sf} >= {n}), state.aa{sf} * (1.0 - clr{sf}))".format(
+            sf=sfx, n=_f(alert.ticks)))
+        if danger:
+            w("        state.ad{sf} := max(ind(state.cd{sf} >= {n}), state.ad{sf} * (1.0 - clr{sf}))".format(
+                sf=sfx, n=_f(danger.ticks)))
+
+    if spec.points is None:
+        # Validez de toda la captura; las reglas miran la mayor de las señales
+        w("        ok = 1.0 - ind(anynonfinite(c.payload))")
+        w("        go = ok * inr" if spec.speed else "        go = ok")
+        ratios = [ratio(s) for s in spec.signals]
+        hi = ratios[-1]
+        for r in reversed(ratios[:-1]):
+            hi = "max({}, {})".format(r, hi)
+        w("        hi = {}".format(hi))
+        counters("go", "hi", "", spec.alert, spec.danger, spec.clear)
+        if spec.danger:
+            w("        state.ad > 0.5 -> {}".format(PELIGRO))
+        w("        state.aa > 0.5 -> {}".format(ALERTA))
+    else:
+        # Cada punto con su validez, sus contadores y su enclavamiento
+        for s, p in spec.points.items():
+            w("        ok_{s} = 1.0 - ind(nonfinite(c.payload[{i}]))".format(s=s, i=sig_idx[s]))
+            w("        go_{s} = ok_{s}{inr}".format(s=s, inr=" * inr" if spec.speed else ""))
+            counters("go_" + s, ratio(s), "_" + s, p.alert, p.danger, p.clear)
+        for s, p in spec.points.items():
+            if p.danger:
+                w("        state.ad_{} > 0.5 -> {}".format(s, PELIGRO))
+        for s in spec.points:
+            w("        state.aa_{} > 0.5 -> {}".format(s, ALERTA))
     w("        anynonfinite(c.payload) -> {}".format(INVALIDO))
     if spec.speed:
         w("        inr < 0.5 -> {}".format(FUERA_DE_RANGO))
@@ -344,9 +469,53 @@ def to_core(spec):
     return "\n".join(L) + "\n"
 
 
+def to_block(spec):
+    """El bloque `alarm` en texto (para mostrar lo que se generó desde una tabla)."""
+    def dur(r):
+        return "" if r.ticks == 1 and r.duration_s <= spec.tick_s else " for {} ticks".format(r.ticks)
+
+    def g(v):
+        return "{:g}".format(v)
+
+    L = ["alarm {}".format(spec.name), "    signals {}".format(" ".join(spec.signals))]
+    if spec.speed:
+        L.append("    speed {}".format(spec.speed))
+    L.append("    tick {} s".format(g(spec.tick_s)))
+    if spec.bands:
+        L.append("    bands {}".format(" ".join(g(b) for b in spec.bands)))
+    if spec.points is None:
+        L.append("    alert when any > {} x baseline{}".format(g(spec.alert.factor), dur(spec.alert)))
+        if spec.danger:
+            L.append("    danger when any > {} x baseline{}".format(g(spec.danger.factor), dur(spec.danger)))
+        L.append("    clear when all < {} x baseline{}".format(g(spec.clear.factor), dur(spec.clear)))
+    else:
+        for s, p in spec.points.items():
+            parts = ["alert > {} x baseline{}".format(g(p.alert.factor), dur(p.alert))]
+            if p.danger:
+                parts.append("danger > {} x baseline{}".format(g(p.danger.factor), dur(p.danger)))
+            parts.append("clear < {} x baseline{}".format(g(p.clear.factor), dur(p.clear)))
+            L.append("    point {} {}".format(s, ", ".join(parts)))
+    L.append("end")
+    return "\n".join(L) + "\n"
+
+
+def parse_any(text):
+    """Bloque alarm o tabla de reglas -> AlarmSpec; None si no es ninguno de los dos."""
+    if is_alarm_source(text):
+        return parse_alarm(text)
+    try:
+        import rules_table as _rt
+    except ImportError:
+        from . import rules_table as _rt
+    if _rt.is_table_source(text):
+        return parse_alarm(_rt.table_to_block(text))
+    return None
+
+
 def desugar(text):
-    """Si `text` es un bloque alarm, devuelve su dominio del núcleo; si no, `text`."""
-    return to_core(parse_alarm(text)) if is_alarm_source(text) else text
+    """Bloque alarm o tabla de reglas -> dominio del núcleo; cualquier otra cosa, tal cual."""
+    spec = parse_any(text)
+    return text if spec is None else to_core(spec)
 
 
 # ── Semántica de referencia ──────────────────────────────────────────────────
@@ -356,7 +525,7 @@ class Reference:
 
     `model`: dict base_<señal>_<banda> -> valor (> 0 y finito).
     step(payload) devuelve el nombre del veredicto; `state` queda como el
-    struct del ABI (ca, cd, cc, aa, ad)."""
+    struct del ABI (spec.state_fields())."""
 
     def __init__(self, spec, model):
         import numpy as np
@@ -367,7 +536,7 @@ class Reference:
             raise AlarmError("faltan parámetros del modelo: " + ", ".join(missing))
         self.base = np.array([[model["base_{}_{}".format(s, k)] for k in range(spec.n_bands)]
                               for s in spec.signals], dtype=np.float32)
-        self.state = dict.fromkeys(STATE_FIELDS, np.float32(0.0))
+        self.state = dict.fromkeys(spec.state_fields(), np.float32(0.0))
 
     def band(self, v):
         """Banda k con e_k < v <= e_{k+1}; None fuera de (e_0, e_K] o si v es NaN."""
@@ -377,6 +546,24 @@ class Reference:
             if np.float32(e[k]) < v <= np.float32(e[k + 1]):
                 return k
         return None
+
+    def _update(self, sfx, go, x, alert, danger, clear):
+        f32 = self.np.float32
+        st = self.state
+
+        def count(c, cond, n):
+            return min(c + f32(1.0), f32(n)) if (go and cond) else f32(0.0)
+
+        st["ca" + sfx] = count(st["ca" + sfx], x > f32(alert.factor), alert.ticks)
+        if danger:
+            st["cd" + sfx] = count(st["cd" + sfx], x > f32(danger.factor), danger.ticks)
+        st["cc" + sfx] = count(st["cc" + sfx], x < f32(clear.factor), clear.ticks)
+        cleared = st["cc" + sfx] >= f32(clear.ticks)
+        st["aa" + sfx] = f32(1.0) if st["ca" + sfx] >= f32(alert.ticks) else \
+            (f32(0.0) if cleared else st["aa" + sfx])
+        if danger:
+            st["ad" + sfx] = f32(1.0) if st["cd" + sfx] >= f32(danger.ticks) else \
+                (f32(0.0) if cleared else st["ad" + sfx])
 
     def step(self, payload):
         np = self.np
@@ -389,32 +576,30 @@ class Reference:
         if sp.speed:
             k = self.band(x[len(sp.signals)])
             in_range = k is not None
-        go = valid and in_range
-        if go:
-            with np.errstate(divide="ignore", invalid="ignore"):
-                ratios = x[:len(sp.signals)] / self.base[:, k]
-            hi = ratios[0]
-            for r in ratios[1:]:
-                hi = np.fmax(hi, r)
+        nsig = len(sp.signals)
+        if sp.points is None:
+            go = valid and in_range
+            if go:
+                ratios = x[:nsig] / self.base[:, k]
+                hi = ratios[0]
+                for r in ratios[1:]:
+                    hi = np.fmax(hi, r)
+            else:
+                hi = f32("nan")
+            self._update("", go, hi, sp.alert, sp.danger, sp.clear)
+            alarms = [("ad", PELIGRO)] if sp.danger else []
+            alarms.append(("aa", ALERTA))
         else:
-            hi = f32("nan")
-
-        def count(c, cond, n):
-            return min(c + f32(1.0), f32(n)) if (go and cond) else f32(0.0)
-
-        st["ca"] = count(st["ca"], hi > f32(sp.alert.factor), sp.alert.ticks)
-        if sp.danger:
-            st["cd"] = count(st["cd"], hi > f32(sp.danger.factor), sp.danger.ticks)
-        st["cc"] = count(st["cc"], hi < f32(sp.clear.factor), sp.clear.ticks)
-        cleared = st["cc"] >= f32(sp.clear.ticks)
-        st["aa"] = f32(1.0) if st["ca"] >= f32(sp.alert.ticks) else (f32(0.0) if cleared else st["aa"])
-        if sp.danger:
-            st["ad"] = f32(1.0) if st["cd"] >= f32(sp.danger.ticks) else (f32(0.0) if cleared else st["ad"])
+            for i, (s, p) in enumerate(sp.points.items()):
+                go = bool(np.isfinite(x[i])) and in_range
+                r = x[i] / self.base[i, k] if go else f32("nan")
+                self._update("_" + s, go, r, p.alert, p.danger, p.clear)
+            alarms = [("ad_" + s, PELIGRO) for s, p in sp.points.items() if p.danger]
+            alarms += [("aa_" + s, ALERTA) for s in sp.points]
         # Precedencia: una alarma activa no se oculta nunca
-        if sp.danger and st["ad"] > 0.5:
-            return PELIGRO
-        if st["aa"] > 0.5:
-            return ALERTA
+        for field, verdict in alarms:
+            if st[field] > 0.5:
+                return verdict
         if not valid:
             return INVALIDO
         if sp.speed and not in_range:
@@ -422,7 +607,7 @@ class Reference:
         return NORMAL
 
     def state_vector(self):
-        return [float(self.state[f]) for f in STATE_FIELDS]
+        return [float(self.state[f]) for f in self.spec.state_fields()]
 
 
 def calibrate_baselines(spec, X, min_per_band=30):

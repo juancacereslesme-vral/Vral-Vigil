@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Tabla de reglas (prototipo, `vralc/src/rules_table.py`).**
+  - **Qué es:** un CSV con una fila por punto de medida (alerta, peligro,
+    despeje y sus duraciones) que `vralc` reconoce por su contenido y compila
+    sin escribir código. `--emit-alarm` muestra el bloque generado.
+  - **Formato:** admite el separador `;`, la coma decimal y el BOM de Excel,
+    y nombres de señal con espacios o tildes.
+  - **Semántica:** la tabla se traduce a reglas `point` del bloque `alarm`,
+    con umbrales, tiempos, validez y enclavamiento propios de cada señal.
+  - **Comprobación:** la comparación bit a bit con el binario y
+    `verify_axioms.py` incluyen `examples/reglas_rodamiento.csv`.
 - **Bloque `alarm` (prototipo, `vralc/src/alarm.py`, `docs/ALARM.md`).**
   - **Qué hace:** escribe reglas de alarma de umbral como
     `alert when any > 2 x baseline for 5 min`, con despeje e histéresis,

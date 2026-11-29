@@ -85,7 +85,15 @@ def _alarm_spec():
     return alarm.desugar(alarm.EXAMPLE_RODAMIENTO)
 
 
-SPECS = [("referencia", _REF_SPEC), ("vecindad", _NB_SPEC), ("alarma", _alarm_spec())]
+def _table_spec():
+    """Ejemplo de tabla de reglas (examples/reglas_rodamiento.csv): reglas por
+    punto, con nonfinite por señal."""
+    import alarm, rules_table
+    return alarm.desugar(rules_table.EXAMPLE_TABLA)
+
+
+SPECS = [("referencia", _REF_SPEC), ("vecindad", _NB_SPEC), ("alarma", _alarm_spec()),
+         ("tabla", _table_spec())]
 
 # ── Configuración de targets ──────────────────────────────────────────────
 # Los triples deben coincidir con TARGET_EXTRA_FLAGS en compiler.py

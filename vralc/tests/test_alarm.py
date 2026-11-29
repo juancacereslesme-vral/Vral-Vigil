@@ -17,11 +17,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
 import alarm as A                      # noqa: E402
+import rules_table as T                # noqa: E402
 from parser import parse_source_multi   # noqa: E402
 from verifier import verify, VerifierError   # noqa: E402
 from codegen import generate            # noqa: E402
 
 EXAMPLE = os.path.join(HERE, "..", "..", "examples", "alarm_rodamiento.vral")
+EXAMPLE_TABLE = os.path.join(HERE, "..", "..", "examples", "reglas_rodamiento.csv")
 
 
 def example_text():
@@ -246,28 +248,193 @@ def test_calibration_needs_enough_data_per_band():
         A.calibrate_baselines(spec, X)
 
 
+# ── Reglas por punto ─────────────────────────────────────────────────────────
+
+POINTS_AB = spec_text("""
+    signals a b
+    tick 10 s
+    point a alert > 2 x baseline for 30 s, clear < 1.5 x baseline for 10 s
+    point b alert > 3 x baseline for 10 s, danger > 5 x baseline for 20 s, clear < 1 x baseline for 20 s
+""")
+
+
+def test_points_have_their_own_thresholds_and_counters():
+    spec = A.parse_alarm(POINTS_AB)
+    assert spec.state_fields() == ["ca_a", "cc_a", "aa_a", "ca_b", "cd_b", "cc_b", "aa_b", "ad_b"]
+    assert spec.verdicts == ["NORMAL", "ALERTA", "PELIGRO", "INVALIDO"]
+    ref = A.Reference(spec, {"base_a_0": 1.0, "base_b_0": 1.0})
+    # 2.5x supera la alerta de 'a' (2x) pero no la de 'b' (3x)
+    assert run(ref, [[2.5, 2.5]] * 3) == ["NORMAL", "NORMAL", "ALERTA"]
+    assert ref.state["aa_a"] == 1.0 and ref.state["aa_b"] == 0.0
+    # 'b' alerta en una captura; su peligro necesita 2
+    ref = A.Reference(spec, {"base_a_0": 1.0, "base_b_0": 1.0})
+    assert run(ref, [[1.0, 6.0], [1.0, 6.0]]) == ["ALERTA", "PELIGRO"]
+
+
+def test_points_do_not_add_up_alternating_signals():
+    """Con reglas comunes, 'alguna señal' cuenta seguidas aunque se alternen;
+    por punto, cada señal tiene que superar su umbral seguida."""
+    common = A.Reference(A.parse_alarm(SIMPLE), {"base_a_0": 1.0, "base_b_0": 1.0})
+    points = A.Reference(A.parse_alarm(spec_text("""
+        signals a b
+        tick 10 s
+        point a alert > 2 x baseline for 30 s, clear < 1.5 x baseline for 40 s
+        point b alert > 2 x baseline for 30 s, clear < 1.5 x baseline for 40 s
+    """)), {"base_a_0": 1.0, "base_b_0": 1.0})
+    alternating = [[2.5, 1.0], [1.0, 2.5], [2.5, 1.0]]
+    assert run(common, alternating)[-1] == "ALERTA"
+    assert run(points, alternating) == ["NORMAL"] * 3
+
+
+def test_points_invalid_signal_only_resets_its_own_point():
+    ref = A.Reference(A.parse_alarm(POINTS_AB), {"base_a_0": 1.0, "base_b_0": 1.0})
+    run(ref, [[2.5, 1.0], [2.5, 1.0]])
+    assert ref.step([2.5, float("nan")]) == "ALERTA"     # 'a' sigue contando: 3 seguidas
+    ref = A.Reference(A.parse_alarm(POINTS_AB), {"base_a_0": 1.0, "base_b_0": 1.0})
+    run(ref, [[2.5, 1.0], [2.5, 1.0]])
+    assert ref.step([float("nan"), 1.0]) == "INVALIDO"   # 'a' se reinicia
+    assert ref.state["ca_a"] == 0.0
+
+
+@pytest.mark.parametrize("body,msg", [
+    ("signals a\ntick 1 s\npoint a alert > 2 x baseline", "clear"),
+    ("signals a\ntick 1 s\npoint z alert > 2 x baseline, clear < 1 x baseline", "no es una señal"),
+    ("signals a b\ntick 1 s\npoint a alert > 2 x baseline, clear < 1 x baseline", "no tienen"),
+    ("signals a\ntick 1 s\npoint a alert > 2 x baseline, clear < 3 x baseline", "despeje de 'a'"),
+    ("signals a\ntick 1 s\npoint a alert > 2 x baseline, clear < 1 x baseline\n"
+     "alert when any > 2 x baseline", "no se mezclan"),
+    ("signals a\ntick 1 s\npoint a alert < 2 x baseline, clear < 1 x baseline", "alert >"),
+    ("signals a\ntick 1 s\npoint a alert > 2 x baseline, alert > 3 x, clear < 1 x", "repetido"),
+])
+def test_point_errors(body, msg):
+    with pytest.raises(A.AlarmError, match=msg):
+        A.parse_alarm(spec_text(body))
+
+
+# ── Tabla de reglas ──────────────────────────────────────────────────────────
+
+@pytest.mark.skipif(not os.path.exists(EXAMPLE_TABLE), reason="examples/ no está (imagen Docker)")
+def test_embedded_table_matches_examples_file():
+    with open(EXAMPLE_TABLE, encoding="utf-8") as f:
+        assert f.read() == T.EXAMPLE_TABLA
+
+
+def test_example_table():
+    assert T.is_table_source(T.EXAMPLE_TABLA)
+    spec = A.parse_any(T.EXAMPLE_TABLA)
+    assert spec.name == "Rodamiento_motor_3"
+    assert spec.signals == ["rms_horizontal", "rms_vertical", "rms_axial"]
+    assert spec.speed == "rpm" and spec.bands == [500.0, 700.0, 900.0, 1100.0]
+    h, ax = spec.points["rms_horizontal"], spec.points["rms_axial"]
+    assert (h.alert.factor, h.alert.ticks, h.danger.factor, h.danger.ticks) == (2.0, 6, 4.0, 3)
+    assert (h.clear.factor, h.clear.ticks) == (1.5, 60)
+    assert (ax.alert.factor, ax.alert.ticks, ax.danger) == (2.5, 12, None)   # peligro vacío
+    block = T.table_to_block(T.EXAMPLE_TABLA)
+    assert "rms_horizontal <- 'RMS horizontal' (fila 9)" in block
+
+
+def _table(rows, sep=";"):
+    return "\n".join(sep.join(r) for r in rows) + "\n"
+
+
+def test_table_separators_decimal_comma_bom_and_comments():
+    rows = [["tick", "1 min"], ["señal", "alerta", "despeje", "despeje durante"],
+            ["Temperatura cojinete", "1,25", "1,1", "5 capturas"]]
+    for sep in (";", "\t"):
+        spec = A.parse_any("﻿# comentario\n" + _table(rows, sep))
+        p = spec.points["temperatura_cojinete"]
+        assert (p.alert.factor, p.clear.factor, p.clear.ticks, spec.name) == (1.25, 1.1, 5, "Alarma")
+    csv_text = 'tick,1 min\nsignal,alert,clear\nT1,"1,25",1.1\n'
+    p = A.parse_any(csv_text).points["t1"]
+    assert (p.alert.factor, p.clear.factor) == (1.25, 1.1)
+
+
+def test_table_combined_duration_headers():
+    spec = A.parse_any(_table([["tick", "10 s"],
+                               ["señal", "alerta", "alerta durante", "despeje", "retardo despeje"],
+                               ["x", "2", "30 s", "1,5", "1 min"]]))
+    assert spec.signals == ["s_x"]          # 'x' es palabra reservada: se prefija
+    p = spec.points["s_x"]
+    assert (p.alert.ticks, p.clear.ticks) == (3, 6)
+
+
+@pytest.mark.parametrize("rows,msg", [
+    ([["señal", "alerta", "despeje"], ["a", "2", "1"]], "tick"),
+    ([["tick", "1 s"]], "cabecera"),
+    ([["tick", "1 s"], ["señal", "alerta", "despeje"]], "ninguna regla"),
+    ([["tick", "1 s"], ["señal", "alerta", "umbral", "despeje"], ["a", "2", "3", "1"]], "columna 'umbral'"),
+    ([["tick", "1 s"], ["señal", "alerta"], ["a", "2"]], "despeje"),
+    ([["tick", "1 s"], ["señal", "alerta", "despeje"], ["a", "2", "3"]], "fila 3: el despeje"),
+    ([["tick", "1 s"], ["señal", "alerta", "peligro", "despeje"], ["a", "2", "1,5", "1"]], "fila 3: el peligro"),
+    ([["tick", "1 s"], ["señal", "alerta", "durante", "despeje"], ["a", "2", "5 dias", "1"]], "unidad"),
+    ([["tick", "1 s"], ["señal", "alerta", "durante", "despeje"], ["a", "2", "5", "1"]], "unidad"),
+    ([["tick", "1 s"], ["señal", "alerta", "despeje"], ["a", "dos", "1"]], "número"),
+    ([["tick", "1 s"], ["señal", "alerta", "despeje"], ["a", "2", "1", "9"]], "más columnas"),
+    ([["tick", "1 s"], ["velocidad", "rpm"], ["señal", "alerta", "despeje"], ["a", "2", "1"]], "juntas"),
+    ([["tick", "1 s"], ["señal", "alerta", "despeje"], ["RMS-1", "2", "1"], ["rms 1", "2", "1"]], "coincide"),
+    ([["tick", "1 s"], ["señal", "alerta", "durante", "despeje"], ["a", "", "1 s", "1"]], "duración"),
+    ([["tick", "1 s"], ["frecuencia", "1"], ["señal", "alerta", "despeje"]], "no es un ajuste"),
+])
+def test_table_errors(rows, msg):
+    with pytest.raises(A.AlarmError, match=msg):
+        A.parse_any(_table(rows))
+
+
+def test_compiler_reads_excel_ansi_csv():
+    """Excel en español guarda "CSV (delimitado por comas)" en Windows-1252."""
+    from compiler import read_source
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "reglas.csv")
+        with open(path, "w", encoding="cp1252") as f:
+            f.write(T.EXAMPLE_TABLA)
+        text = read_source(path)
+    assert "señal" in text
+    assert A.parse_any(text).signals == ["rms_horizontal", "rms_vertical", "rms_axial"]
+
+
+def test_table_detection_does_not_catch_other_sources():
+    assert not T.is_table_source(_table([["frecuencia", "1"], ["señal", "alerta", "despeje"]]))
+    assert not T.is_table_source(A.EXAMPLE_RODAMIENTO)
+    assert not T.is_table_source("domain D\n    verdicts A B\nend\n")
+    assert A.parse_any("domain D\n    verdicts A B\nend\n") is None
+
+
+def test_table_core_verifies_and_is_branchless():
+    core = A.desugar(T.EXAMPLE_TABLA)
+    (prog,) = parse_source_multi(core, "tabla.vral")
+    verify(prog)
+    for triple in ("x86_64-pc-linux-gnu", "thumbv7em-none-eabihf", "thumbv6m-none-eabi"):
+        body = _transition_body(generate(prog, emit_lib=True, target=triple))
+        assert not re.search(r"\bbr\b", body), triple
+
+
 # ── Integración: binario compilado frente a la referencia ───────────────────
+
+def _factors(spec):
+    rules = [spec.alert, spec.danger, spec.clear] if spec.points is None else         [r for p in spec.points.values() for r in (p.alert, p.danger, p.clear)]
+    return sorted({r.factor for r in rules if r})
+
 
 def _random_trace(spec, model, n, rng):
     """Capturas que pasan por todos los casos: normal, sobre cada umbral,
     exactamente en los umbrales y en los bordes de banda, NaN, inf y velocidad
-    fuera de rango. Se generan por tramos para que la persistencia se ejercite."""
+    fuera de rango. Se generan por tramos para que la persistencia se ejercite;
+    con reglas por punto, cada señal lleva su propio nivel."""
     rows = []
-    edges = spec.bands or [None]
+    levels = [0.5, 1.2, 1.8, 3.0, 5.0] + _factors(spec)
     while len(rows) < n:
         k = int(rng.integers(spec.n_bands))
         if spec.speed:
             lo, hi = spec.bands[k], spec.bands[k + 1]
             speed = float(rng.choice([lo + (hi - lo) * rng.random(), hi, lo,
                                       spec.bands[0] - 1.0, spec.bands[-1] + 1.0]))
-        level = float(rng.choice([0.5, 1.2, spec.clear.factor, 1.8, spec.alert.factor, 2.5,
-                                  (spec.danger.factor if spec.danger else 3.0), 5.0]))
+        level = [float(rng.choice(levels)) for _ in spec.signals]
         for _ in range(int(rng.integers(1, 80))):
             row = []
-            for s in spec.signals:
+            for j, s in enumerate(spec.signals):
                 base = model["base_{}_{}".format(s, k)]
                 jitter = 1.0 if rng.random() < 0.3 else float(1 + 0.1 * rng.standard_normal())
-                row.append(np.float32(level * jitter) * np.float32(base))
+                row.append(np.float32(level[j] * jitter) * np.float32(base))
             if rng.random() < 0.02:
                 row[int(rng.integers(len(row)))] = float(rng.choice([np.nan, np.inf, -np.inf]))
             if spec.speed:
@@ -276,17 +443,27 @@ def _random_trace(spec, model, n, rng):
     return np.array(rows[:n], dtype=np.float32)
 
 
+POINTS_SIMPLE = spec_text("""
+    signals a b c
+    tick 1 s
+    point a alert > 2 x baseline for 3 s, danger > 4 x baseline for 2 s, clear < 1.5 x baseline for 4 s
+    point b alert > 1.25 x baseline for 5 ticks, clear < 1.1 x baseline
+    point c alert > 3 x baseline, clear < 3 x baseline for 2 s
+""", name="Puntos")
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(shutil.which("clang") is None, reason="requiere clang")
-@pytest.mark.parametrize("text", [None, SIMPLE])
-def test_compiled_kernel_matches_reference_bit_for_bit(text):
+@pytest.mark.parametrize("which", ["bloque", "simple", "tabla", "puntos"])
+def test_compiled_kernel_matches_reference_bit_for_bit(which):
     from compiler import compile_vral
-    text = text or example_text()
-    spec = A.parse_alarm(text)
+    text = {"bloque": example_text(), "simple": SIMPLE, "tabla": T.EXAMPLE_TABLA,
+            "puntos": POINTS_SIMPLE}[which]
+    spec = A.parse_any(text)
     rng = np.random.default_rng(2026)
     model = {f: float(np.float32(rng.uniform(0.2, 3.0))) for f in spec.model_fields()}
     with tempfile.TemporaryDirectory() as tmp:
-        src = os.path.join(tmp, "alarm.vral")
+        src = os.path.join(tmp, "reglas.csv" if which == "tabla" else "alarm.vral")
         with open(src, "w", encoding="utf-8") as f:
             f.write(text)
         so = os.path.join(tmp, "alarm.so")
@@ -297,7 +474,7 @@ def test_compiled_kernel_matches_reference_bit_for_bit(text):
         fn.restype = ctypes.c_int8
         fn.argtypes = [P] + [ctypes.c_float] * len(spec.model_fields()) + [P]
         params = [ctypes.c_float(model[f]) for f in spec.model_fields()]
-        state = (ctypes.c_float * len(A.STATE_FIELDS))()
+        state = (ctypes.c_float * len(spec.state_fields()))()
         ref = A.Reference(spec, model)
         trace = _random_trace(spec, model, 20000, rng)
         seen = set()
@@ -307,6 +484,5 @@ def test_compiled_kernel_matches_reference_bit_for_bit(text):
             want = ref.step(row)
             seen.add(want)
             assert got == want, "captura {}: binario {} / referencia {}".format(i, got, want)
-            assert [struct.pack("<f", v) for v in state] == \
-                [struct.pack("<f", v) for v in ref.state_vector()], "estado distinto en la captura {}".format(i)
+            assert [struct.pack("<f", v) for v in state] ==                 [struct.pack("<f", v) for v in ref.state_vector()], "estado distinto en la captura {}".format(i)
         assert seen == set(spec.verdicts), "la traza no ejercitó todos los veredictos: {}".format(seen)

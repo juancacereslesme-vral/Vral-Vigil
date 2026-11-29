@@ -278,12 +278,16 @@ mismo.
 | La traducción hace lo que dice la semántica | `alarm.Reference` implementa la semántica de arriba sin pasar por la traducción. El `.so` compilado y la referencia procesan 20 000 capturas y deben dar el mismo veredicto y el mismo estado, bit a bit, en cada una. Las capturas cubren umbrales exactos, bordes de banda, NaN, inf y velocidad fuera de rango. Se hace con cuatro especificaciones: el ejemplo, reglas comunes sin velocidad, la tabla de ejemplo y reglas por punto sin velocidad | CI (necesita clang) |
 | Literales | Se emiten como el float32 exacto que usa la referencia; LLVM rechazaría `1.1` | `test_alarm.py` |
 | Errores con mensaje, línea o fila | 15 del bloque, 7 de `point` y 15 de la tabla | `test_alarm.py` |
+| Backend C (`cgen.py`) | El `.c` generado, compilado con el compilador C del sistema y el mismo `.h`, da bit a bit lo mismo que la referencia en las cuatro especificaciones y 20 000 capturas | `test_alarm_targets.py`, CI |
+| Backend C frente a LLVM | Un dominio con `max`, `min`, `abs`, `sqrt`, `ind` y entradas NaN/inf da el mismo veredicto y el mismo estado en los dos backends. La única excepción es el signo de un NaN que llega al estado (de `-inf × 0`), que IEEE 754 no fija y no cambia ningún veredicto. Las reglas de alarma nunca dejan NaN en el estado | `test_alarm_targets.py`, CI |
+| Ejecución en Cortex-M | El `.o` de vralc, enlazado con un arnés en C, se ejecuta en QEMU en Cortex-M4F (`mps2-an386`, coma flotante por hardware) y Cortex-M3 (`mps2-an385`, por software). Reproduce bit a bit los veredictos y el estado de la referencia en 3000 capturas, con el ejemplo y con la tabla | `test_alarm_targets.py`, CI |
 
 **Lo que no está cubierto todavía:**
-- **El backend C** (`cgen.py`) también traduce `ind`, pero no se compara con
-  la referencia.
-- **Los targets cruzados** solo se comprueban en el IR y en los axiomas, no
-  en la ejecución. La demo de QEMU sí lo hacía para el detector anterior.
+- **Cortex-M0+ (`thumbv6m`) y RISC-V** solo se comprueban en el IR y en los
+  axiomas, no en la ejecución.
+- **El backend C no tiene comprobación de axiomas sobre el binario.**
+  Depende del compilador C de quien lo use. No hay que compilarlo con
+  `-ffast-math`, que eliminaría el tratamiento de NaN de `max` y `min`.
 
 ## Fiabilidad frente a Copilot
 

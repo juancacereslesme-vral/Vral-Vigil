@@ -25,8 +25,15 @@ EXAMPLE = os.path.join(HERE, "..", "..", "examples", "alarm_rodamiento.vral")
 
 
 def example_text():
+    return A.EXAMPLE_RODAMIENTO
+
+
+@pytest.mark.skipif(not os.path.exists(EXAMPLE), reason="examples/ no está (imagen Docker)")
+def test_embedded_example_matches_examples_file():
     with open(EXAMPLE, encoding="utf-8") as f:
-        return f.read()
+        assert f.read().replace("
+", "
+") == A.EXAMPLE_RODAMIENTO
 
 
 def spec_text(body, name="Prueba"):

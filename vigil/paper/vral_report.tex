@@ -102,6 +102,17 @@ IR/OR faults: alarm at tick~0 ($\le$85~ms) in both domains\\
 Latency: 15.5\,/\,19.3~ns/tick (2D/3D, AMD EPYC 7B13, clang -O3)\\
 Footprint: 40\,/\,64~bytes/instance (2D/3D)\quad No heap allocation
 \end{tcolorbox}
+\vspace{1em}
+\begin{tcolorbox}[colback=red!5, colframe=red!50, width=0.85\textwidth]
+\small
+\textbf{Historical report (June 2026).} Its CWRU figures use an earlier
+threshold rule. CWRU has seeded faults and is a smoke test, not a
+degradation study. In later pre-registered run-to-failure tests (NASA IMS,
+FEMTO, XJTU-SY), the Mahalanobis+CUSUM detector described here failed: 35\%
+of failures detected, with false alarms in 83\% of runs. See
+\texttt{whitepaper.md} (\S6.7) and
+\texttt{vigil/experiment/resultados\_rtf\_v2.md}.
+\end{tcolorbox}
 \end{titlepage}
 
 \tableofcontents

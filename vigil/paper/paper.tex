@@ -49,10 +49,17 @@ without source modifications.
 The same toolchain handles diverse domains: bearing health, pump cavitation,
 and process monitoring each produce sub-10\,KB binaries with $O(1)$
 per-tick latency.
-Applied to the CWRU bearing benchmark (1797~RPM, 12~kHz):
-calibrated for one false alarm per $\approx$24\,h, no alarm on held-out
-normal data and an alarm on the first window for all four fault types,
-a few ns/tick on x86-64.
+On the CWRU bearing benchmark (1797~RPM, 12~kHz, seeded faults),
+calibrated for one false alarm per $\approx$24\,h, the monitor raises no
+alarm on held-out normal data and alarms on the first window for all four
+fault types: a smoke test, not a degradation study.
+On three run-to-failure datasets (NASA IMS, FEMTO/PRONOSTIA, XJTU-SY),
+under protocols published before the data were downloaded, the built-in
+Mahalanobis+CUSUM detector failed: it detected 35\% of failures with false
+alarms in 83\% of runs, behind a plain threshold on RMS.
+The compiler's guarantees held throughout, so we position \textsc{VRAL} as
+a compiler for alarm logic chosen by the engineer, not as a detector of its
+own. The kernel runs in a few ns/tick on x86-64.
 \end{abstract}
 
 \keywords{anomaly detection \and domain-specific language \and LLVM \and
@@ -474,8 +481,8 @@ All steps complete in under 30~seconds.
   time-series chart in the browser.
 \item \textbf{Detect.}
   Stream fault recordings through the compiled \texttt{.so};
-  the CUSUM accumulator alarms within the first window (85\,ms at
-  12~kHz for the motor domain).
+  on CWRU's seeded faults the CUSUM accumulator alarms within the first
+  window (85\,ms at 12~kHz for the motor domain).
 \end{enumerate}
 
 %% ─────────────────────────────────────────────────────────────────────────────
@@ -484,6 +491,16 @@ All steps complete in under 30~seconds.
 %% ─────────────────────────────────────────────────────────────────────────────
 
 \begin{itemize}
+\item \textbf{Detection on degrading bearings.}
+  The built-in Mahalanobis+CUSUM detector failed pre-registered
+  run-to-failure tests on NASA IMS, FEMTO and XJTU-SY. Its threshold is set
+  in standard deviations of a reference only minutes long, and healthy
+  run-in shifts the level by about that much. A physical threshold (RMS
+  held above twice its baseline) did better in a post-hoc analysis but has
+  not been confirmed on new data
+  (\texttt{vigil/experiment/analisis\_fallos\_v2.md}).
+  \textsc{VRAL}'s guarantees concern the compiled code, not the quality of
+  the rule it compiles.
 \item \textbf{Gaussianity assumption.}
   Mahalanobis calibration assumes multivariate Gaussian nominal data;
   heavy-tailed or bimodal distributions require a normality diagnostic.
@@ -518,9 +535,11 @@ Composable built-ins (\texttt{rms}, \texttt{kurtosis},
 health, pump cavitation, process telemetry---to be authored in
 20--40~lines and compiled to sub-10\,KB binaries with $O(1)$
 per-tick latency.
-Evaluated on CWRU bearing data: calibrated for one false alarm per
-$\approx$24\,h, alarm on the first window for all four fault types tested,
-a few ns/tick on x86-64.
+On CWRU's seeded faults it alarms on the first window for all four fault
+types tested. On run-to-failure data, under pre-registered protocols, the
+built-in detector failed, and a plain threshold on RMS did better.
+The compiled code behaved exactly as specified throughout, at a few
+ns/tick on x86-64.
 Every arithmetic step is readable in the emitted LLVM~IR and traceable
 to the source specification.
 

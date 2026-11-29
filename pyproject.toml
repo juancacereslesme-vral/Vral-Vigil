@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vralc"
-version = "0.3.0"   # igual que _VERSION en api/main.py (lo comprueba api/tests/test_version.py)
+version = "0.4.0"   # igual que _VERSION en api/main.py (lo comprueba api/tests/test_version.py)
 description = "VRAL compiler: anomaly-monitor specs to deterministic, malloc-free native code (LLVM IR)"
 readme = "README.md"
 requires-python = ">=3.10"

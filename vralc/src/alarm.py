@@ -56,6 +56,27 @@ class AlarmError(Exception):
     pass
 
 
+# Copia de examples/alarm_rodamiento.vral (lo comprueba test_alarm.py). Vive
+# aquí para que verify_axioms.py y los tests funcionen también donde no se
+# copia examples/ (la imagen Docker solo lleva vralc/, api/ y vigil/).
+EXAMPLE_RODAMIENTO = """// alarm_rodamiento.vral — alarma de vibración de un rodamiento con línea base
+// por banda de velocidad (bloque `alarm`, ver docs/ALARM.md).
+//
+// Payload: [rms_h, rms_v, rpm]. Modelo: una línea base por señal y banda
+// (base_rms_h_0 ... base_rms_v_2), calibrada con datos sanos en cada banda.
+// Ver la traducción al núcleo con:  vralc examples/alarm_rodamiento.vral --emit-core
+alarm Rodamiento
+    signals rms_h rms_v
+    speed   rpm
+    tick    10 s
+    bands   500 700 900 1100
+    alert   when any > 2 x baseline for 5 min
+    danger  when any > 4 x baseline for 1 min
+    clear   when all < 1.5 x baseline for 10 min
+end
+"""
+
+
 class Rule:
     __slots__ = ("factor", "ticks", "duration_s", "line")
 

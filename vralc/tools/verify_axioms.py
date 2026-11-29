@@ -79,11 +79,10 @@ end
 """
 
 def _alarm_spec():
-    """Ejemplo del bloque alarm traducido al núcleo (ind, max/min, división)."""
+    """Ejemplo del bloque alarm (examples/alarm_rodamiento.vral) traducido al
+    núcleo: ind, max/min, división."""
     import alarm
-    path = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "alarm_rodamiento.vral")
-    with open(path, encoding="utf-8") as f:
-        return alarm.desugar(f.read())
+    return alarm.desugar(alarm.EXAMPLE_RODAMIENTO)
 
 
 SPECS = [("referencia", _REF_SPEC), ("vecindad", _NB_SPEC), ("alarma", _alarm_spec())]

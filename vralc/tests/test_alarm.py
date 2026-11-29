@@ -508,3 +508,134 @@ def test_compiled_kernel_matches_reference_bit_for_bit(which):
             assert got == want, "captura {}: binario {} / referencia {}".format(i, got, want)
             assert [struct.pack("<f", v) for v in state] ==                 [struct.pack("<f", v) for v in ref.state_vector()], "estado distinto en la captura {}".format(i)
         assert seen == set(spec.verdicts), "la traza no ejercitó todos los veredictos: {}".format(seen)
+
+
+# ── Calibración desde un CSV de operación sana ──────────────────────────────
+
+def _healthy_csv(rpms=(600, 800, 1000), n=120, seed=7, extra_bad=0):
+    """CSV como el que exporta un registrador: marca de tiempo, nombres
+    originales de las señales, ';' y coma decimal. Vibración sana que crece
+    con el cuadrado de la velocidad."""
+    rng = np.random.default_rng(seed)
+    lines = ["# datos sintéticos", "tiempo;RMS horizontal;RMS vertical;RMS axial;rpm"]
+    t = 0
+    for rpm in rpms:
+        for _ in range(n):
+            f = (rpm / 600.0) ** 2
+            v = [0.50 * f, 0.42 * f, 0.30 * f] * (1 + 0.05 * rng.standard_normal(3))
+            cells = [str(t)] + ["{:.4f}".format(x).replace(".", ",") for x in v] + [str(rpm)]
+            lines.append(";".join(cells))
+            t += 10
+    for _ in range(extra_bad):
+        lines.append("{};;0,5;0,3;600".format(t))
+    return "\n".join(lines) + "\n"
+
+
+def test_read_data_csv_by_original_names():
+    spec = A.parse_any(T.EXAMPLE_TABLA)
+    rows, bad = A.read_data_csv(spec, _healthy_csv(extra_bad=3))
+    assert len(rows) == 363 and bad == 3
+    assert len(rows[0]) == 4                        # 3 señales + rpm; 'tiempo' se ignora
+    model, counts = A.calibrate_baselines(spec, rows)
+    assert counts == {0: 120, 1: 120, 2: 120}
+    assert abs(model["base_rms_horizontal_0"] - 0.5) < 0.02
+    assert abs(model["base_rms_horizontal_2"] - 0.5 * (1000 / 600) ** 2) < 0.05
+
+
+def test_read_data_csv_missing_column():
+    spec = A.parse_any(T.EXAMPLE_TABLA)
+    with pytest.raises(A.AlarmError, match="rms_axial"):
+        A.read_data_csv(spec, "RMS horizontal;RMS vertical;rpm\n1;1;600\n")
+
+
+def test_baseline_header_and_report():
+    spec = A.parse_any(T.EXAMPLE_TABLA)
+    rows, bad = A.read_data_csv(spec, _healthy_csv(n=60))
+    model, counts = A.calibrate_baselines(spec, rows)
+    h = A.baseline_header(spec, model, "sanos.csv")
+    vals = re.findall(r"#define RODAMIENTO_MOTOR_3_(BASE_\w+) (\S+)f", h)
+    assert [v[0].lower() for v in vals] == spec.model_fields()
+    for name, lit in vals:                          # el literal es el float32 exacto
+        assert float(np.float32(lit)) == float(np.float32(model[name.lower()]))
+    assert "RODAMIENTO_MOTOR_3_BASELINE_ARGS" in h
+    r = A.calibration_report(spec, model, counts, len(rows), bad, "sanos.csv")
+    assert "banda 1 (700 < rpm ≤ 900): 60 capturas sanas" in r
+    assert "AVISO" in r                             # 60 < 100 capturas por banda
+
+
+def _run_cli(args):
+    import subprocess
+    vralc = os.path.join(HERE, "..", "src", "compiler.py")
+    r = subprocess.run([sys.executable, vralc] + args, capture_output=True, text=True,
+                       encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    return r.returncode, r.stdout + r.stderr
+
+
+def test_cli_calibrates_and_writes_baseline_files():
+    import json
+    with tempfile.TemporaryDirectory() as tmp:
+        rules = os.path.join(tmp, "reglas.csv")
+        data = os.path.join(tmp, "sanos.csv")
+        with open(rules, "w", encoding="utf-8") as f:
+            f.write(T.EXAMPLE_TABLA)
+        with open(data, "w", encoding="utf-8") as f:
+            f.write(_healthy_csv())
+        out = os.path.join(tmp, "rodamiento")
+        rc, log = _run_cli([rules, "--data", data, "--emit-ir", "-o", out])
+        assert rc == 0, log
+        for sfx in ("_baseline.h", "_baseline.json", "_calibracion.txt"):
+            assert os.path.exists(out + sfx), sfx
+        with open(out + "_baseline.json", encoding="utf-8") as f:
+            j = json.load(f)
+        assert list(j["model"]) == A.parse_any(T.EXAMPLE_TABLA).model_fields()
+        assert "banda 2" in log
+
+
+def test_cli_does_not_compile_when_a_band_has_no_data():
+    with tempfile.TemporaryDirectory() as tmp:
+        rules = os.path.join(tmp, "reglas.csv")
+        data = os.path.join(tmp, "sanos.csv")
+        with open(rules, "w", encoding="utf-8") as f:
+            f.write(T.EXAMPLE_TABLA)
+        with open(data, "w", encoding="utf-8") as f:
+            f.write(_healthy_csv(rpms=(600, 1000)))     # nada entre 700 y 900 rpm
+        out = os.path.join(tmp, "rodamiento")
+        rc, log = _run_cli([rules, "--data", data, "--emit-ir", "-o", out])
+        assert rc == 1 and "banda 1" in log, log
+        assert not os.listdir(tmp) or sorted(os.listdir(tmp)) == ["reglas.csv", "sanos.csv"]
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(shutil.which("clang") is None, reason="requiere clang")
+def test_end_to_end_table_plus_healthy_data():
+    """Tabla + CSV sano -> .so; con la línea base calibrada, la operación sana a
+    cualquier velocidad da NORMAL y un fallo (RMS x2.5 durante 2 min) da ALERTA."""
+    import json
+    with tempfile.TemporaryDirectory() as tmp:
+        rules = os.path.join(tmp, "reglas.csv")
+        data = os.path.join(tmp, "sanos.csv")
+        with open(rules, "w", encoding="utf-8") as f:
+            f.write(T.EXAMPLE_TABLA)
+        with open(data, "w", encoding="utf-8") as f:
+            f.write(_healthy_csv())
+        so = os.path.join(tmp, "rodamiento.so")
+        rc, log = _run_cli([rules, "--data", data, "--emit-lib", "-o", so])
+        assert rc == 0, log
+        spec = A.parse_any(T.EXAMPLE_TABLA)
+        with open(os.path.join(tmp, "rodamiento_baseline.json"), encoding="utf-8") as f:
+            model = json.load(f)["model"]
+        lib = ctypes.CDLL(so)
+        fn = getattr(lib, spec.name.lower() + "_transition")
+        P = ctypes.POINTER(ctypes.c_float)
+        fn.restype = ctypes.c_int8
+        fn.argtypes = [P] + [ctypes.c_float] * len(spec.model_fields()) + [P]
+        params = [ctypes.c_float(model[f]) for f in spec.model_fields()]
+        state = (ctypes.c_float * len(spec.state_fields()))()
+        rows, _ = A.read_data_csv(spec, _healthy_csv(seed=11))   # otra operación sana
+
+        def verdict(row):
+            buf = np.ascontiguousarray(row, dtype=np.float32)
+            return spec.verdicts[fn(buf.ctypes.data_as(P), *params, state) - 1]
+        assert {verdict(r) for r in rows} == {"NORMAL"}
+        fault = [[r[0] * 2.5, r[1], r[2], r[3]] for r in rows[-12:]]   # 2 min a 10 s
+        assert [verdict(r) for r in fault][-1] == "ALERTA"

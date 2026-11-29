@@ -58,6 +58,8 @@ RMS axial;2,5;2 min;;;1,5;10 min
 vralc examples/reglas_rodamiento.csv --emit-lib     # .so + .h
 vralc examples/reglas_rodamiento.csv --emit-alarm   # el bloque alarm que se genera
 vralc examples/reglas_rodamiento.csv --emit-core    # el dominio del núcleo
+vralc examples/reglas_rodamiento.csv --data examples/datos_sanos_rodamiento.csv --emit-lib
+                                                    # y además la línea base calibrada
 ```
 
 - **Ajustes:** filas `clave;valor` encima de las reglas.
@@ -221,10 +223,51 @@ int8_t rodamiento_transition(float* payload,            // [rms_h, rms_v, rpm]
 Con reglas por punto, el estado tiene 3 campos por punto sin peligro y 5 por
 punto con peligro, en el orden de las señales. El `.h` los lista.
 
-**Calibración:** `alarm.calibrate_baselines(spec, X)` calcula cada
-`base_<señal>_<banda>` como la media de esa señal en las capturas sanas de
-esa banda. Exige un mínimo de capturas por banda (30 por defecto) y falla si
-alguna banda no tiene datos. Todavía no está en `vralc-calibrate`.
+## Calibración desde un CSV de la máquina sana
+
+La línea base de cada señal y banda sale de los datos de la máquina
+funcionando sana. Basta una orden:
+
+```bash
+vralc examples/reglas_rodamiento.csv --data examples/datos_sanos_rodamiento.csv --emit-lib -o rodamiento.so
+```
+
+**Datos de entrada:**
+- **Columnas:** se buscan por nombre. Vale el original de la tabla
+  (`RMS horizontal`) o el identificador (`rms_horizontal`), y además la
+  columna de velocidad. Las demás, como una marca de tiempo, se ignoran.
+- **Formato:** el mismo que la tabla (`;`, coma decimal, BOM, Windows-1252).
+  Una celda vacía o que no es un número cuenta como captura inválida.
+
+**Cálculo:**
+- **`base_<señal>_<banda>`** es la media de esa señal en las capturas
+  válidas de esa banda. No hace falta numpy.
+- **Cada banda necesita al menos 30 capturas sanas.** Si falta alguna, no se
+  compila nada y el error dice qué banda es: VRAL no inventa la línea base de
+  un régimen que no ha visto.
+
+**Lo que se escribe junto al binario:**
+- **`rodamiento_baseline.h`:** las líneas base y una macro con todos los
+  parámetros del modelo en el orden del ABI, así que en C basta con:
+
+  ```c
+  #include "rodamiento.h"
+  #include "rodamiento_baseline.h"
+  int8_t v = rodamiento_motor_3_transition(payload, RODAMIENTO_MOTOR_3_BASELINE_ARGS, state);
+  ```
+
+- **`rodamiento_baseline.json`:** los mismos valores, para Python u otros
+  lenguajes.
+- **`rodamiento_calibracion.txt`:** un informe con las capturas usadas y
+  descartadas, las que quedan fuera de las bandas y la línea base de cada
+  banda. Avisa cuando una banda tiene menos de 100 capturas.
+
+**Lo que VRAL no puede comprobar:** que los datos sean realmente de la
+máquina sana y que cubran todos sus regímenes de operación. El informe lo
+recuerda.
+
+Desde Python, `alarm.read_data_csv` y `alarm.calibrate_baselines` hacen lo
+mismo.
 
 ## Garantías y cómo se comprueban
 

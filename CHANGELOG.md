@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Calibración de la línea base desde un CSV sano (`vralc --data`).**
+  - **Qué hace:** con la tabla de reglas o el bloque `alarm` y un CSV de la
+    máquina sana, una sola orden calibra la línea base de cada señal y banda
+    y compila.
+  - **Qué escribe:** `<salida>_baseline.h` (con una macro que pasa todos los
+    parámetros en el orden del ABI), `<salida>_baseline.json` y un informe.
+  - **Si falta una banda:** si alguna no tiene 30 capturas sanas, no compila
+    nada.
+  - **Formato:** las columnas se buscan por nombre, el original o el
+    identificador.
+  - **Ejemplo:** `examples/datos_sanos_rodamiento.csv`, con datos sintéticos.
+  - **Dependencias:** `alarm.calibrate_baselines` ya no necesita numpy.
 - **Tabla de reglas (prototipo, `vralc/src/rules_table.py`).**
   - **Qué es:** un CSV con una fila por punto de medida (alerta, peligro,
     despeje y sus duraciones) que `vralc` reconoce por su contenido y compila

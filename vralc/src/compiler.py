@@ -323,6 +323,9 @@ def main():
         print("                     (Cortex-M0+, RV32IMC). Ver docs/AXIOMS.md.")
         print("  --emit-core        bloque alarm o tabla de reglas: imprimir el dominio del núcleo")
         print("  --emit-alarm       tabla de reglas: imprimir el bloque alarm que genera")
+        print("  --data <csv>       tabla de reglas o bloque alarm: calibrar la línea base con")
+        print("                     un CSV de la máquina sana y escribir <salida>_baseline.h,")
+        print("                     <salida>_baseline.json y <salida>_calibracion.txt")
         print("  -h                 esta ayuda")
         return 0
 
@@ -388,13 +391,69 @@ def main():
             opts[key] = args[idx + 1]
             args = args[:idx] + args[idx+2:]
 
+    data = None
+    if "--data" in args:
+        idx = args.index("--data")
+        if idx + 1 >= len(args):
+            print("vralc: --data requiere el CSV de operación sana")
+            return 1
+        data = args[idx + 1]
+        args = args[:idx] + args[idx+2:]
+
     if not args:
         print("vralc: falta archivo fuente")
         return 1
 
     source_path = args[0]
-    return compile_vral(source_path, output, emit_ir, emit_lib, target,
-                        fp_contract=fp_contract, **opts)
+    calibrated = None
+    if data:
+        # La calibración va primero: si una banda no tiene datos, no se compila nada
+        calibrated = _calibrate_alarm(source_path, data)
+        if calibrated is None:
+            return 1
+    rc = compile_vral(source_path, output, emit_ir, emit_lib, target,
+                      fp_contract=fp_contract, **opts)
+    if rc == 0 and calibrated:
+        _write_calibration(calibrated, output or os.path.splitext(source_path)[0])
+    return rc
+
+
+def _calibrate_alarm(source_path, data_path):
+    """Reglas (tabla o bloque alarm) + CSV sano -> (spec, modelo, informe), o None."""
+    try:
+        spec = _alarm.parse_any(read_source(source_path))
+        if spec is None:
+            print("vralc: --data es para tablas de reglas y bloques alarm; un dominio del núcleo "
+                  "se calibra con vralc-calibrate")
+            return None
+        rows, bad = _alarm.read_data_csv(spec, read_source(data_path))
+        model, counts = _alarm.calibrate_baselines(spec, rows)
+        report = _alarm.calibration_report(spec, model, counts, len(rows), bad,
+                                           source=os.path.basename(data_path))
+        return spec, model, report, os.path.basename(data_path)
+    except FileNotFoundError as e:
+        print("vralc: archivo no encontrado: {}".format(e.filename))
+    except _alarm.AlarmError as e:
+        print("vralc: calibración: {}".format(e))
+    return None
+
+
+def _write_calibration(calibrated, out_path):
+    """<base>_baseline.h (para C), <base>_baseline.json y <base>_calibracion.txt."""
+    import json
+    spec, model, report, source = calibrated
+    base = os.path.splitext(out_path)[0]
+    with open(base + "_baseline.h", "w", encoding="utf-8") as f:
+        f.write(_alarm.baseline_header(spec, model, source))
+    with open(base + "_baseline.json", "w", encoding="utf-8") as f:
+        json.dump({"domain": spec.name, "source": source,
+                   "model": {k: model[k] for k in spec.model_fields()}}, f, indent=2,
+                  ensure_ascii=False)
+        f.write("\n")
+    with open(base + "_calibracion.txt", "w", encoding="utf-8") as f:
+        f.write(report)
+    print(report, end="")
+    print("vralc: línea base en {0}_baseline.h y {0}_baseline.json".format(base))
 
 if __name__ == "__main__":
     sys.exit(main())

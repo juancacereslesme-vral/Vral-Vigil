@@ -700,7 +700,7 @@
       <div class="pipe-step">
         <div class="pipe-num">3</div>
         <h4>Calibrate</h4>
-        <p>Provide CSV of normal-operation data. The calibrator fits a multivariate Gaussian and tunes CUSUM k/h with bootstrap validation.</p>
+        <p>Provide CSV of normal-operation data. The calibrator fits a multivariate Gaussian and sets the CUSUM threshold h for a target in-control average run length (ARL0) by Monte Carlo simulation.</p>
         <span class="pipe-tag">CSV → model.json</span>
       </div>
       <div class="pipe-step">
@@ -885,8 +885,9 @@
           <strong>What happens inside:</strong>
           Shapiro-Wilk normality test →
           OAS shrinkage <em>or</em> MCD robust fit on Σ →
-          Mahalanobis scoring → percentile-based CUSUM k/h →
-          bootstrap CI → FPR validation on held-out data.
+          Mahalanobis scoring on held-out data → k = mean + 0.5·sd of the in-control score →
+          h for a target ARL0 (default 10⁵ ticks), simulated under a block bootstrap and a
+          Hotelling T² model, keeping the larger h → FPR check on a final test split.
         </div>
       </div>
 
@@ -1329,6 +1330,11 @@ async function doCalibrate() {
         'features:  ' + data.feature_names.join(', '),
         'k=' + data.model.k.toFixed(4) + '  h=' + data.model.h.toFixed(4) + '  decay=' + data.model.decay,
         estimatorLine,
+        diag.cusum
+          ? 'ARL0 target=' + diag.cusum.arl0_target + ' ticks  (simulated: ' +
+            Object.values(diag.cusum.arl0_estimate)
+              .map(v => v === null ? 'no alarms' : Math.round(v)).join(' / ') + ')'
+          : '',
         diag.fpr_test
           ? 'FPR=' + (diag.fpr_test.fpr * 100).toFixed(2) + '%  (' +
             diag.fpr_test.false_alarms + '/' + diag.fpr_test.n_ticks + ')'

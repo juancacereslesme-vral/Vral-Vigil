@@ -192,39 +192,41 @@ def cmd_fetch(a):
     def url_of(f):
         return f["links"].get("self") or f["links"].get("content")
 
-    # El siguiente zip se descarga mientras se procesa el actual. Si esa descarga
-    # falla (MD5, red), se repite aquí antes de procesarlo.
-    ahead = {}
+    # Mientras se procesa un zip, los `--ahead` siguientes se descargan a la vez
+    # (Zenodo limita cada conexión a ~1 MB/s: dos descargas de 16 conexiones
+    # doblan el caudal). Si una descarga falla (MD5, red), se repite antes de
+    # procesar ese zip.
+    from concurrent.futures import ThreadPoolExecutor
+    md5s = {}
 
     def fetch_one(f):
         md5 = f.get("checksum", "").split(":", 1)[-1]
-        ahead[f["key"]] = _download(url_of(f), work / f["key"], md5, f["size"])
+        md5s[f["key"]] = _download(url_of(f), work / f["key"], md5, f["size"])
 
-    def fetch_quiet(f):
-        try:
-            fetch_one(f)
-        except Exception as e:
-            print("descarga anticipada de {} falló ({}); se repite".format(f["key"], e), flush=True)
+    pool = ThreadPoolExecutor(max_workers=max(1, a.ahead))
+    futs = {}
 
-    th = None
+    def submit_from(i):
+        for j in range(i, min(len(todo), i + max(1, a.ahead))):
+            if todo[j]["key"] not in futs:
+                futs[todo[j]["key"]] = pool.submit(fetch_one, todo[j])
+
     for i, f in enumerate(todo):
-        if th is not None:
-            th.join()
-        if f["key"] not in ahead:
+        submit_from(i)
+        try:
+            futs[f["key"]].result()
+        except Exception as e:
+            print("descarga de {} falló ({}); se repite".format(f["key"], e), flush=True)
             fetch_one(f)
-        th = None
-        if i + 1 < len(todo):
-            th = threading.Thread(target=fetch_quiet, args=(todo[i + 1],))
-            th.start()
+        submit_from(i + 1)
         n = process_zip(work / f["key"], out, a.workers)
         with open(out / "datos_md5.txt", "a", encoding="utf-8") as g:
-            g.write("{}  {}\n".format(ahead[f["key"]], f["key"]))
+            g.write("{}  {}\n".format(md5s[f["key"]], f["key"]))
         with open(done_path, "a", encoding="utf-8") as g:
             g.write(f["key"] + "\n")
         (work / f["key"]).unlink()
         print("{}: {} capturas ({}/{})".format(f["key"], n, i + 1, len(todo)), flush=True)
-    if th:
-        th.join()
+    pool.shutdown()
 
 
 # ── Evaluación ───────────────────────────────────────────────────────────────
@@ -495,6 +497,7 @@ def main():
     f.add_argument("--out", required=True)
     f.add_argument("--work", default=None, help="carpeta temporal de los zip")
     f.add_argument("--workers", type=int, default=os.cpu_count() or 2)
+    f.add_argument("--ahead", type=int, default=1, help="zips que se descargan a la vez mientras se procesa")
     f.add_argument("--local", action="append", help="procesar un zip local (prueba)")
     e = sub.add_parser("evaluate")
     e.add_argument("--out", required=True)

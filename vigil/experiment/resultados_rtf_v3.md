@@ -1,11 +1,12 @@
 # Resultados v3 — regla de alarma con bandas de velocidad, en Paderborn
 
 **Protocolo:** [`PREREGISTRO_RTF_V3.md`](PREREGISTRO_RTF_V3.md), commit
-`e8b26a0` (29-11-2026 14:11 -03), publicado antes de descargar los datos.
+`7247086` (29-11-2026 14:11 -03; `e8b26a0` en el historial original), publicado antes de descargar los datos.
 
 **Código:**
 - **Script:** [`rtf_v3.py`](rtf_v3.py), en el commit del preregistro más las
-  correcciones documentadas abajo (`d08603c`, `2bff071`, `ed27689`,
+  correcciones documentadas abajo (`7f18335`, `6312f51`, `35d0346` y
+  `de0dd91`; en el historial original, `d08603c`, `2bff071`, `ed27689` y
   `8ddfda6`).
 - **Regla:** se evalúa con `alarm.Reference` (`vralc/src/alarm.py`), que el
   binario compilado reproduce bit a bit en x86-64, Cortex-M4F y Cortex-M3.

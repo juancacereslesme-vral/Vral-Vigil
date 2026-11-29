@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Historial reescrito el 29-11-2026** para limpiar los mensajes de
+  commit. El contenido y las fechas no cambian, pero sí los identificadores.
+  - **Commits citados como prueba:** los resultados de IMS, v2 y v3 dan el
+    identificador nuevo y el original.
+  - **Los originales siguen en GitHub,** en las referencias de cada PR.
 - **Prueba preregistrada v3 en Paderborn** (`vigil/experiment/PREREGISTRO_RTF_V3.md`,
   `resultados_rtf_v3.md` y `rtf_v3.py`). Son 14 rodamientos llevados hasta
   el fallo, con carga y velocidad variables, y unos 152 GB que se descargan

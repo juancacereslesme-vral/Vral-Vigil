@@ -1,7 +1,7 @@
 # Resultados v2 — método corregido, prueba en FEMTO y XJTU-SY
 
 **Protocolo:** [`PREREGISTRO_RTF_V2.md`](PREREGISTRO_RTF_V2.md), commit
-`919bdcf`, publicado antes de descargar FEMTO y XJTU-SY.
+`ec19905` (`919bdcf` en el historial original), publicado antes de descargar FEMTO y XJTU-SY.
 
 **Código:** [`rtf_validation.py`](rtf_validation.py),
 [`../../vralc/src/supervisor.py`](../../vralc/src/supervisor.py) y

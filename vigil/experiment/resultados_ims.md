@@ -1,7 +1,7 @@
 # Resultados — NASA IMS (degradación hasta el fallo)
 
 Protocolo: [`PREREGISTRO_IMS.md`](PREREGISTRO_IMS.md), publicado antes de
-descargar los datos (commit `0b95b58`). Script:
+descargar los datos (commit `fb3de3f`; `0b95b58` en el historial original). Script:
 [`ims_validation.py`](ims_validation.py). Salida:
 [`resultados_ims_protocolo.txt`](resultados_ims_protocolo.txt) y
 [`resultados_ims.json`](resultados_ims.json).

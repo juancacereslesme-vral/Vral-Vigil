@@ -1,5 +1,12 @@
 # Experimentos VIGIL
 
+**Método corregido en datos nuevos (FEMTO, XJTU-SY), preregistrado:**
+[`PREREGISTRO_RTF_V2.md`](PREREGISTRO_RTF_V2.md) → [`resultados_rtf_v2.md`](resultados_rtf_v2.md)
+(`rtf_validation.py`). No cumple los criterios y queda por detrás de la
+banda media + 3σ; según la regla fijada, se dejan de hacer afirmaciones
+sobre el detector. Exploratorio: la banda compilada por VRAL reproduce la
+de Python en los 32 ensayos (`band_in_vral.py`).
+
 **Degradación hasta el fallo (NASA IMS), preregistrado:**
 [`PREREGISTRO_IMS.md`](PREREGISTRO_IMS.md) → [`resultados_ims.md`](resultados_ims.md)
 (`ims_validation.py`). Detecta el fallo limpio del ensayo 2 con 72 h de

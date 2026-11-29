@@ -163,6 +163,31 @@ It used a 24 h baseline and a target of one false alarm per 30 days.
 
 Details:
 [`vigil/experiment/resultados_ims.md`](vigil/experiment/resultados_ims.md).
+
+### Corrected method on new data: FEMTO and XJTU-SY (pre-registered, failed)
+
+The fixes were designed on IMS: a supervision layer with per-segment
+baselines, re-baselining after stops, latched alarms, a slowly adapting
+baseline and shaft common-mode rejection. They were then frozen and
+pre-registered
+([`PREREGISTRO_RTF_V2.md`](vigil/experiment/PREREGISTRO_RTF_V2.md)), and
+tested on two run-to-failure datasets that had not been downloaded yet.
+
+On the 23 evaluable runs, the Mahalanobis + CUSUM detector **detected 35%
+of failures with false alarms in 83% of runs**. A plain mean + 3σ band on
+RMS detected 70%, with false alarms in 61%. Per the rule fixed in advance,
+**we no longer claim that VRAL's built-in detector is effective**.
+
+What remains demonstrated is the compiler:
+
+- **Identical behaviour across targets:** the same verdicts on x86-64 and
+  Cortex-M4F.
+- **Small, branch-free kernels.**
+- **The band logic that did work compiles in VRAL as it is** and
+  reproduces the Python implementation exactly on all 32 runs.
+
+Details:
+[`vigil/experiment/resultados_rtf_v2.md`](vigil/experiment/resultados_rtf_v2.md).
 The same kernel, compiled for Cortex-M4F, reproduces every verdict in
 QEMU ([`examples/firmware/qemu_cortex_m4/`](examples/firmware/qemu_cortex_m4/)).
 

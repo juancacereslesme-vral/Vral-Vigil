@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Supervisión del detector** (`vralc/src/supervisor.py`):
+  - referencia por tramo y recalibración tras huecos (paradas);
+  - alarma enclavada que cuenta episodios, no ticks;
+  - objetivo de falsas alarmas en tiempo;
+  - referencia que sigue la deriva lenta (opcional);
+  - rechazo del modo común entre activos de un mismo eje.
+
+  El kernel no cambia. Tests en `test_supervisor.py`.
+- **Método corregido probado en FEMTO y XJTU-SY: FRACASO preregistrado.**
+  El protocolo (`PREREGISTRO_RTF_V2.md`) se publicó antes de descargar los
+  datos. En los 23 ensayos evaluables:
+
+  | Método | Detecta | Ensayos con falsa alarma |
+  |---|---|---|
+  | Mahalanobis + CUSUM supervisado | 35 % | 83 % |
+  | Banda media + 3σ sobre RMS | 70 % | 61 % |
+
+  Según la regla fijada, se dejan de hacer afirmaciones sobre el detector
+  propio de VRAL.
+
+  Exploratorio: la banda escrita en VRAL (`vigil/band_4d.vral`) reproduce
+  exactamente la de Python en los 32 ensayos.
+
+  `vigil/experiment/resultados_rtf_v2.md`; README y landing actualizados.
 - **Validación preregistrada en NASA IMS (degradación hasta el fallo).** El
   protocolo (`vigil/experiment/PREREGISTRO_IMS.md`) se publicó antes de
   descargar los datos.

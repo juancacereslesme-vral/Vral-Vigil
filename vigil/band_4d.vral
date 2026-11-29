@@ -1,0 +1,22 @@
+// band_4d.vral — bandas de alarma sobre RMS (la práctica habitual: media + 3σ)
+//
+// Mismo payload que rtf_4d.vral: [RMS_h, log(curtosis)_h, RMS_v, log(curtosis)_v].
+// Alarma si el RMS de cualquiera de los dos ejes supera su banda; los límites
+// se calculan fuera (media + 3σ de la referencia) y se pasan como modelo.
+
+domain Band4D
+    verdicts NORMAL ALERTA
+    payload Float32[4]
+    model Bands
+        lim_h Float32
+        lim_v Float32
+    end
+    transition c
+        c.payload[0] > model.lim_h -> ALERTA
+        c.payload[2] > model.lim_v -> ALERTA
+        else -> NORMAL
+    end
+    coherence prev next
+        next[0] > 0.0
+    end
+end

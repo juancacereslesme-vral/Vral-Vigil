@@ -248,7 +248,17 @@ def check_axioms(asm: str, hot: str, target: str, softfloat: bool,
             result["A3"] = "SKIP"
     return result
 
+def _safe_stdio():
+    """Consolas Windows (cp1252): un carácter no representable, como '→', hacía
+    fallar el print con UnicodeEncodeError. Se reemplaza en vez de fallar."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
 def main():
+    _safe_stdio()
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", default=None, help="spec .vral alternativo (reemplaza a los de referencia)")

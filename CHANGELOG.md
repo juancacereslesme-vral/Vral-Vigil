@@ -39,6 +39,11 @@
     detecta 21 de 23 fallos, con falsas alarmas en 6 de 23 ensayos. Ya
     compila con `band_4d.vral`. Queda pendiente de una prueba preregistrada
     con datos nuevos (v3).
+  - **Campana de Gauss entre corridas** (ajustada con los otros
+    rodamientos): 17 de 23 fallos detectados, falsas alarmas en 8 de 23.
+    Mejora a v2, pero no a la regla de 2×, porque la variación sana tiene
+    colas pesadas (2–3 % de las capturas sanas sobre μ + 3σ, frente al
+    0.13 % de una gaussiana).
 - **Validación preregistrada en NASA IMS (degradación hasta el fallo).** El
   protocolo (`vigil/experiment/PREREGISTRO_IMS.md`) se publicó antes de
   descargar los datos.

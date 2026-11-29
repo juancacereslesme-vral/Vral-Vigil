@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Landing: la CSP bloqueaba Chart.js y Monaco.** La política solo permitía
+  scripts de `'self'`, así que el navegador rechazaba los dos scripts de
+  jsdelivr y la página quedaba sin gráficos ni editor. Ahora `script-src`,
+  `style-src` y `font-src` admiten solo las rutas `chart.js@4.4.3/` y
+  `monaco-editor@0.47.0/` (no todo el CDN), y `worker-src` admite `blob:`
+  para los workers de Monaco. También: `/health` como alias de `/v1/health`
+  (antes 404), e `index.html`/`model.json` se leen como UTF-8 (fallaban en
+  Windows). Tests en `api/tests/test_main.py`.
 - **El `.o`/`.so` solo exporta la ABI del header.** Con un solo dominio,
   las funciones auxiliares (`transition`, `coherence`, `mahalanobis`,
   `dot`, `norm`, `distancia`, `rms`, `kurtosis`) tenían linkage externo;

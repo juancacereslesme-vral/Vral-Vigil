@@ -1099,8 +1099,14 @@ verdict := C.motorhealth_transition(
           <li><strong>The false-alarm rate is a simulated figure.</strong> The 58 normal test
               ticks (~5&nbsp;s) cannot confirm one false alarm per day on their own; that needs
               long healthy recordings, which CWRU does not have.</li>
-          <li><strong>No production validation.</strong> All results are on CWRU, an academic
-              benchmark. Field validation on real industrial hardware has not been performed.</li>
+          <li><strong>Long-run false alarms are not solved yet.</strong> On NASA IMS run-to-failure
+              data (pre-registered check), the detector warned 72&nbsp;h before the one clean failure,
+              but a 24&nbsp;h baseline produced far more false alarms than its target, because healthy
+              vibration drifts over weeks and shifts after recording stops. Re-baselining, latched
+              alarms and shaft-level comparison are the next steps
+              (<a href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/vigil/experiment/resultados_ims.md">results</a>).</li>
+          <li><strong>No production validation.</strong> Results are on CWRU and NASA IMS, academic
+              benchmarks. Field validation on real industrial hardware has not been performed.</li>
           <li><strong>Static model.</strong> VRAL does not retrain or adapt online after deployment.</li>
           <li><strong>Softfloat targets are not constant-time.</strong> Cortex-M0+, bare RISC-V
               without F-extension route float ops through compiler-rt; timing is data-dependent.</li>

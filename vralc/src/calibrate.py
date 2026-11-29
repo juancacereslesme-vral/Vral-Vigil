@@ -466,7 +466,17 @@ def calibrate(args):
 
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
+def _safe_stdio():
+    """Consolas Windows (cp1252): un carácter no representable, como '→', hacía
+    fallar el print con UnicodeEncodeError. Se reemplaza en vez de fallar."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
 def main():
+    _safe_stdio()
     p = argparse.ArgumentParser(
         description="Calibra un modelo VRAL desde datos de operación normal.",
         formatter_class=argparse.RawDescriptionHelpFormatter,

@@ -259,7 +259,17 @@ def compile_vral(source_path: str, output_path: str = None, emit_ir: bool = Fals
     print("vralc: {} → {}".format(source_path, bin_path))
     return 0
 
+def _safe_stdio():
+    """Consolas Windows (cp1252): un carácter no representable, como '→', hacía
+    fallar el print con UnicodeEncodeError. Se reemplaza en vez de fallar."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
 def main():
+    _safe_stdio()
     args = sys.argv[1:]
 
     if not args or args[0] in ("-h", "--help"):

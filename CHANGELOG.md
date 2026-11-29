@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Bloque `alarm` (prototipo, `vralc/src/alarm.py`, `docs/ALARM.md`).**
+  - **Qué hace:** escribe reglas de alarma de umbral como
+    `alert when any > 2 x baseline for 5 min`, con despeje e histéresis,
+    nivel de peligro, capturas inválidas y línea base por banda de velocidad
+    (`speed`, `bands`).
+  - **Cómo se compila:** se traduce a un dominio del núcleo (`vralc --emit-core`
+    lo muestra), así que el verificador y los axiomas son los de siempre.
+  - **Núcleo:** un intrínseco nuevo, `ind(condición)`, que da 0.0/1.0 sin saltos.
+  - **Comprobación:** la semántica de referencia (`alarm.Reference`) se compara
+    bit a bit con el `.so` compilado en 20 000 capturas (CI).
+    `verify_axioms.py` incluye `examples/alarm_rodamiento.vral`.
+  - **Calibración:** `alarm.calibrate_baselines` calcula la línea base por
+    banda.
 - **Supervisión del detector** (`vralc/src/supervisor.py`):
   - referencia por tramo y recalibración tras huecos (paradas);
   - alarma enclavada que cuenta episodios, no ticks;

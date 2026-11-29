@@ -146,6 +146,10 @@ class _ExprEmitter:
         if fn == "abs":
             return "fabsf({})".format(self.emit(args[0]))
 
+        if fn == "ind":
+            # Comparación (0/1 en C) -> 0.0f/1.0f, sin operador ternario.
+            return "((float)({}))".format(self.emit(args[0]))
+
         if fn == "max":
             return "_vral_maxf({}, {})".format(self.emit(args[0]), self.emit(args[1]))
 

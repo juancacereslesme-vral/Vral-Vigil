@@ -16,7 +16,8 @@ A3: sin saltos condicionales en las funciones de transición (hot path)
     EXCEPCIÓN: softfloat targets — A3 se marca SOFTFLOAT (libcalls no son CT)
 
 Specs verificadas por defecto: una de referencia (Mahalanobis + CUSUM, usa max y
-sqrt) y una con vecindad (nb_* + min/max/sqrt), que antes no se cubría.
+sqrt), una con vecindad (nb_* + min/max/sqrt), que antes no se cubría, y el
+ejemplo del bloque alarm (examples/alarm_rodamiento.vral, traducido al núcleo).
 """
 import os, sys, re, struct, subprocess, tempfile, shutil
 
@@ -77,7 +78,15 @@ domain NbRef
 end
 """
 
-SPECS = [("referencia", _REF_SPEC), ("vecindad", _NB_SPEC)]
+def _alarm_spec():
+    """Ejemplo del bloque alarm traducido al núcleo (ind, max/min, división)."""
+    import alarm
+    path = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "alarm_rodamiento.vral")
+    with open(path, encoding="utf-8") as f:
+        return alarm.desugar(f.read())
+
+
+SPECS = [("referencia", _REF_SPEC), ("vecindad", _NB_SPEC), ("alarma", _alarm_spec())]
 
 # ── Configuración de targets ──────────────────────────────────────────────
 # Los triples deben coincidir con TARGET_EXTRA_FLAGS en compiler.py
@@ -266,8 +275,9 @@ def main():
 
     specs = SPECS
     if args.spec:
+        import alarm
         with open(args.spec, encoding="utf-8") as f:
-            specs = [(os.path.basename(args.spec), f.read())]
+            specs = [(os.path.basename(args.spec), alarm.desugar(f.read()))]
 
     if not shutil.which("llvm-objdump"):
         print("ERROR: llvm-objdump no encontrado. Instalar llvm.")

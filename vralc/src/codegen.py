@@ -166,6 +166,7 @@ class CodeGen:
             "nb_max":      self._ce_nb_max,     "nb_min":   self._ce_nb_min,
             "nb_mean":     self._ce_nb_mean,
             "rms":         self._ce_rms,        "kurtosis": self._ce_kurtosis,
+            "ind":         self._ce_ind,
         }
 
     def emit(self, line=""):
@@ -545,6 +546,10 @@ class CodeGen:
         suf = fp_suffix(self.bt)
         self.declares.add("declare {bt} @llvm.fabs.{suf}({bt})".format(bt=self.bt, suf=suf))
         self.emit("  {} = call {} @llvm.fabs.{}({} {})".format(r, self.bt, suf, self.bt, args[0]))
+
+    def _ce_ind(self, r, args):
+        # i1 -> 0.0/1.0 con uitofp: sin select de floats (ver nb_vote).
+        self.emit("  {} = uitofp i1 {} to {}".format(r, args[0], self.bt))
 
     def _ce_max(self, r, args):
         self._ce_minmax(r, args, "maxnum")

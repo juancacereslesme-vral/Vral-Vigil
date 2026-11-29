@@ -261,12 +261,12 @@ porque la variación sana no es gaussiana:**
 - **Una campana robusta (mediana/MAD) no lo arregla.** Estima mejor el
   centro, pero sigue sin cubrir las colas.
 
-**El suavizado gaussiano sí ayuda, pero poco.** Quita un pico aislado más
-(5 ensayos con falsa alarma en vez de 6). A cambio retrasa el aviso en
+**El suavizado gaussiano sí ayuda, pero poco.** Quita una falsa alarma
+más (5 ensayos con falsa alarma en vez de 6). A cambio retrasa el aviso en
 FEMTO, de 0.28 h a 0.12 h de antelación.
 
 **Conclusión:**
-- **Tu diagnóstico es correcto:** el fallo viene de la ventana de la que
+- **El diagnóstico es correcto:** el fallo viene de la ventana de la que
   sale la referencia.
 - **Hay dos formas de arreglarlo que no exigen que la variación normal sea
   gaussiana:**

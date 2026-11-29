@@ -1,6 +1,30 @@
 # Changelog
 
-## Unreleased
+## v0.5.0 — 2026-11-29
+
+**En resumen:**
+- **El detector propio deja de presentarse como validado.** Falló las
+  pruebas preregistradas hasta el fallo (IMS, FEMTO, XJTU-SY).
+- **VRAL se presenta como lo que sí ha demostrado:** un compilador que
+  traduce la lógica de alarma del ingeniero a código determinista,
+  verificado bit a bit frente a una referencia.
+- **Nueva forma de escribir esa lógica sin programar:** una tabla de reglas
+  en CSV y la calibración de la línea base desde datos sanos.
+
+**Compatibilidad:**
+- **Sin cambios incompatibles.** Los dominios existentes generan el mismo IR
+  y la API no cambia de forma.
+- **Todo lo nuevo es aditivo:**
+  - el intrínseco `ind`;
+  - el bloque `alarm` y la tabla de reglas, que también se aceptan en la API;
+  - `vralc --data`, `--emit-core` y `--emit-alarm`;
+  - `vralc/src/supervisor.py`.
+- **Lectura de fuentes:** `vralc` lee las que no son UTF-8 como Windows-1252
+  en lugar de fallar.
+- **Afirmaciones:** el README, la landing, el whitepaper, `paper.md` y
+  `vigil/paper/*.tex` ya no presentan CWRU como validación.
+  `vigil/paper/vral_report.tex` queda como informe histórico, con una nota.
+  Los PDF de `vigil/paper/` no se han regenerado.
 
 - **Calibración de la línea base desde un CSV sano (`vralc --data`).**
   - **Qué hace:** con la tabla de reglas o el bloque `alarm` y un CSV de la

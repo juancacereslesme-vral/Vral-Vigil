@@ -1,0 +1,34 @@
+// lcusum_2ch.vral — candidato para la prueba v3 (exploratorio; ver
+// vigil/experiment/analisis_fallos_v2.md).
+//
+// CUSUM unilateral por canal sobre ln(RMS). Ignora las subidas menores que
+// exp(k) (k = ln 1.25) y alarma al acumular h (h = ln 2, una duplicación).
+// Equivale a la variante `lcusum` de analisis_fallos_v2.py. Compila hasta el
+// IR; su equivalencia numérica con Python todavía no se ha comprobado.
+//
+// payload: [ln RMS_h, ln RMS_v], calculados por quien extrae las variables.
+domain LogRmsCusum2
+    verdicts NORMAL ALERTA
+    payload Float32[2]
+    model Base
+        ln_base_h Float32
+        ln_base_v Float32
+        k         Float32
+        h         Float32
+        decay     Float32
+    end
+    state S
+        sh Float32
+        sv Float32
+    end
+    transition c
+        state.sh := max(0.0, model.decay * state.sh + c.payload[0] - model.ln_base_h - model.k)
+        state.sv := max(0.0, model.decay * state.sv + c.payload[1] - model.ln_base_v - model.k)
+        state.sh > model.h -> ALERTA
+        state.sv > model.h -> ALERTA
+        else -> NORMAL
+    end
+    coherence prev next
+        true
+    end
+end

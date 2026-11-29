@@ -69,6 +69,9 @@ vida. En FEMTO no es evaluable uno (Bearing2_7, 38 min).
   XJTU-SY son ensayos de horas, de un solo rodamiento y sin paradas, así que
   ahí casi no actúan.
 
+El diagnóstico detallado, ensayo a ensayo, y las variantes probadas
+después están en [`analisis_fallos_v2.md`](analisis_fallos_v2.md).
+
 ## Exploratorio: la banda que sí funcionó, compilada con VRAL
 
 Es un análisis posterior, no confirmatorio:

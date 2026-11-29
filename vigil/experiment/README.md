@@ -7,6 +7,11 @@ banda media + 3σ; según la regla fijada, se dejan de hacer afirmaciones
 sobre el detector. Exploratorio: la banda compilada por VRAL reproduce la
 de Python en los 32 ensayos (`band_in_vral.py`).
 
+**Por qué falla y qué probar después (exploratorio):**
+[`analisis_fallos_v2.md`](analisis_fallos_v2.md) (`analisis_fallos_v2.py`).
+Diagnóstico de cada falsa alarma, 11 variantes y la propuesta de prueba v3
+con datos nuevos.
+
 **Degradación hasta el fallo (NASA IMS), preregistrado:**
 [`PREREGISTRO_IMS.md`](PREREGISTRO_IMS.md) → [`resultados_ims.md`](resultados_ims.md)
 (`ims_validation.py`). Detecta el fallo limpio del ensayo 2 con 72 h de

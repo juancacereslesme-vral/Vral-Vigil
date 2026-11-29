@@ -26,6 +26,19 @@
   exactamente la de Python en los 32 ensayos.
 
   `vigil/experiment/resultados_rtf_v2.md`; README y landing actualizados.
+- **Análisis posterior de por qué falla** (`vigil/experiment/analisis_fallos_v2.md`,
+  `analisis_fallos_v2.py`). Es exploratorio, no confirmatorio.
+  - **Causa:** el umbral se mide en σ de una referencia de minutos, y el
+    nivel sano se desplaza ~2σ (9–18 % del RMS) durante el rodaje.
+  - **Agravantes:**
+    - la distancia es bilateral, así que también alarman las bajadas;
+    - la curtosis;
+    - la alarma no se cierra;
+    - la recalibración tras paradas oculta fallos en IMS.
+  - **Mejor variante:** alarmar cuando el RMS duplica su línea base
+    detecta 21 de 23 fallos, con falsas alarmas en 6 de 23 ensayos. Ya
+    compila con `band_4d.vral`. Queda pendiente de una prueba preregistrada
+    con datos nuevos (v3).
 - **Validación preregistrada en NASA IMS (degradación hasta el fallo).** El
   protocolo (`vigil/experiment/PREREGISTRO_IMS.md`) se publicó antes de
   descargar los datos.

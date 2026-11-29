@@ -1,0 +1,308 @@
+[
+ {
+  "run": "FEMTO-Bearing1_1",
+  "life_h": 7.783333333333333,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.549430378161567,
+  "h": 17.74429800113159,
+  "episodes": 1,
+  "first_episode_frac": 0.13847251962883655,
+  "score_ratio_pre_alarm": 1.0479465126514236,
+  "z_at_alarm": [
+   -1.74,
+   0.59,
+   -0.56,
+   0.85
+  ],
+  "kurtosis_share": 0.8793934562119958
+ },
+ {
+  "run": "FEMTO-Bearing1_2",
+  "life_h": 2.4166666666666665,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.3230893909931183,
+  "h": 15.865746001998488,
+  "episodes": 3,
+  "first_episode_frac": 0.17701149425287357,
+  "score_ratio_pre_alarm": 2.6148110359348142,
+  "z_at_alarm": [
+   0.3,
+   2.47,
+   4.01,
+   1.69
+  ],
+  "kurtosis_share": 0.3041558905655034
+ },
+ {
+  "run": "FEMTO-Bearing1_3",
+  "life_h": 6.594444444444444,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.3230893909931183,
+  "h": 8.11291665006003,
+  "episodes": 2,
+  "first_episode_frac": 0.33361415332771693,
+  "score_ratio_pre_alarm": 1.0450712745216575,
+  "z_at_alarm": [
+   -1.44,
+   -0.07,
+   -0.22,
+   0.38
+  ],
+  "kurtosis_share": 0.9164807581544867
+ },
+ {
+  "run": "FEMTO-Bearing1_4",
+  "life_h": 3.963888888888889,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.3230893909931183,
+  "h": 8.107839936372056,
+  "episodes": 2,
+  "first_episode_frac": 0.3854239663629993,
+  "score_ratio_pre_alarm": 1.1865187921134444,
+  "z_at_alarm": [
+   -1.71,
+   0.86,
+   -0.84,
+   -0.25
+  ],
+  "kurtosis_share": 0.5817683144288675
+ },
+ {
+  "run": "FEMTO-Bearing1_5",
+  "life_h": 6.838888888888889,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.7203010672204107,
+  "h": 9.2327346227049,
+  "episodes": 2,
+  "first_episode_frac": 0.058895207148659624,
+  "score_ratio_pre_alarm": 1.3491566029255735,
+  "z_at_alarm": [
+   1.18,
+   -0.58,
+   2.21,
+   9.17
+  ],
+  "kurtosis_share": 0.9491047496176981
+ },
+ {
+  "run": "FEMTO-Bearing1_6",
+  "life_h": 6.7972222222222225,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.3230893909931183,
+  "h": 8.076313766753813,
+  "episodes": 1,
+  "first_episode_frac": 0.09644462607274214,
+  "score_ratio_pre_alarm": 0.8749749976688906,
+  "z_at_alarm": [
+   -0.88,
+   0.22,
+   -0.58,
+   0.91
+  ],
+  "kurtosis_share": 0.8099836756626321
+ },
+ {
+  "run": "FEMTO-Bearing1_7",
+  "life_h": 6.272222222222222,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.3230893909931183,
+  "h": 8.078115735820166,
+  "episodes": 1,
+  "first_episode_frac": 0.11691762621789194,
+  "score_ratio_pre_alarm": 1.4372191339631073,
+  "z_at_alarm": [
+   -2.03,
+   -0.54,
+   -0.98,
+   0.69
+  ],
+  "kurtosis_share": 0.23445248016771686
+ },
+ {
+  "run": "FEMTO-Bearing2_1",
+  "life_h": 2.5277777777777777,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 3.868531766804849,
+  "h": 50.6512377529823,
+  "episodes": 1,
+  "first_episode_frac": 0.1824175824175824,
+  "score_ratio_pre_alarm": 2.3767499697184338,
+  "z_at_alarm": [
+   0.12,
+   0.13,
+   8.89,
+   1.24
+  ],
+  "kurtosis_share": 0.07056102394840405
+ },
+ {
+  "run": "FEMTO-Bearing2_2",
+  "life_h": 2.2111111111111112,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.3230893909931183,
+  "h": 10.260589500036758,
+  "episodes": 1,
+  "first_episode_frac": 0.22989949748743718,
+  "score_ratio_pre_alarm": 1.302528692816391,
+  "z_at_alarm": [
+   -0.64,
+   0.5,
+   0.22,
+   1.21
+  ],
+  "kurtosis_share": 0.7708536027180726
+ },
+ {
+  "run": "FEMTO-Bearing2_3",
+  "life_h": 5.427777777777778,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.675355433448469,
+  "h": 16.864144553525392,
+  "episodes": 1,
+  "first_episode_frac": 0.131525076765609,
+  "score_ratio_pre_alarm": 0.806012647095042,
+  "z_at_alarm": [
+   -0.54,
+   -0.78,
+   -0.01,
+   0.5
+  ],
+  "kurtosis_share": 0.9610960295725092
+ },
+ {
+  "run": "FEMTO-Bearing2_4",
+  "life_h": 2.0833333333333335,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.3230893909931183,
+  "h": 8.05954072791035,
+  "episodes": 1,
+  "first_episode_frac": 0.3586666666666667,
+  "score_ratio_pre_alarm": 1.1315542630945072,
+  "z_at_alarm": [
+   -0.07,
+   1.59,
+   1.15,
+   0.02
+  ],
+  "kurtosis_share": 0.9039836402128266
+ },
+ {
+  "run": "FEMTO-Bearing2_5",
+  "life_h": 6.416666666666667,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 4.783296296498502,
+  "h": 33.462883202688445,
+  "episodes": 2,
+  "first_episode_frac": 0.08571428571428572,
+  "score_ratio_pre_alarm": 1.300261804778012,
+  "z_at_alarm": [
+   0.07,
+   0.38,
+   6.31,
+   2.06
+  ],
+  "kurtosis_share": 0.11913414537695072
+ },
+ {
+  "run": "FEMTO-Bearing2_6",
+  "life_h": 1.9444444444444444,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 2.4333911588555566,
+  "h": 11.47081920276516,
+  "episodes": 1,
+  "first_episode_frac": 0.2542857142857143,
+  "score_ratio_pre_alarm": 1.3241771547280956,
+  "z_at_alarm": [
+   -2.67,
+   0.48,
+   -0.51,
+   0.19
+  ],
+  "kurtosis_share": 0.2562323273504442
+ },
+ {
+  "run": "FEMTO-Bearing2_7",
+  "life_h": 0.6361111111111111,
+  "ref_min": 24.0,
+  "evaluable": false,
+  "k": 16.245597833646805,
+  "h": 397.9313747643447,
+  "episodes": 1,
+  "first_episode_frac": 0.9868995633187773,
+  "score_ratio_pre_alarm": null,
+  "z_at_alarm": [
+   15.56,
+   0.99,
+   8.0,
+   4.78
+  ],
+  "kurtosis_share": 0.020372654725644777
+ },
+ {
+  "run": "FEMTO-Bearing3_1",
+  "life_h": 1.4277777777777778,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 3.1761359997109055,
+  "h": 12.7328116243334,
+  "episodes": 1,
+  "first_episode_frac": 0.953307392996109,
+  "score_ratio_pre_alarm": 1.0524411715597284,
+  "z_at_alarm": [
+   -1.82,
+   1.72,
+   -0.12,
+   1.46
+  ],
+  "kurtosis_share": 0.9479718051539766
+ },
+ {
+  "run": "FEMTO-Bearing3_2",
+  "life_h": 4.544444444444444,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 13.55038676439887,
+  "h": 220.07645732903075,
+  "episodes": 1,
+  "first_episode_frac": 0.8801955990220048,
+  "score_ratio_pre_alarm": 1.2354338140077112,
+  "z_at_alarm": [
+   -4.11,
+   6.68,
+   0.98,
+   14.91
+  ],
+  "kurtosis_share": 0.945353304788454
+ },
+ {
+  "run": "FEMTO-Bearing3_3",
+  "life_h": 1.2027777777777777,
+  "ref_min": 24.0,
+  "evaluable": true,
+  "k": 4.539107251563015,
+  "h": 26.621447991883848,
+  "episodes": 1,
+  "first_episode_frac": 0.7321016166281755,
+  "score_ratio_pre_alarm": 0.6605283355087902,
+  "z_at_alarm": [
+   -1.11,
+   0.76,
+   4.37,
+   2.4
+  ],
+  "kurtosis_share": 0.5091720530935284
+ }
+]

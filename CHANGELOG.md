@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **El `.o`/`.so` solo exporta la ABI del header.** Con un solo dominio,
+  las funciones auxiliares (`transition`, `coherence`, `mahalanobis`,
+  `dot`, `norm`, `distancia`, `rms`, `kurtosis`) tenían linkage externo;
+  solo eran internas en multi-dominio. Enlazar con un firmware que ya
+  definía uno de esos nombres, o dos dominios compilados por separado,
+  fallaba con `duplicate symbol: transition` (reproducido con `clang -shared`).
+  Ahora son siempre `internal` y el objeto exporta solo
+  `<dominio>_transition`/`<dominio>_coherence` (más el `main` de prueba sin
+  `--emit-lib`). Test: `test_exported_symbols.py`.
 - **codegen: tres defectos de rendimiento del IR** (`vralc/src/codegen.py`).
   - Reducciones sin semilla `+0.0`: `mahalanobis`, `dot`, `norm`,
     `distancia`, `rms`, `kurtosis`, `nb_vote` y `nb_mean` arrancan del

@@ -47,7 +47,7 @@ def test_no_br_i1_in_transition():
         # dominio); el wrapper público "@<dominio>_transition" solo hace
         # marshalling y llama a esta — buscarla con nombre exacto, no ".*"
         # greedy+DOTALL, que retrocede desde el final y matchea el wrapper.
-        m = re.search(r"define\s+\w+\s+@transition\(.*?\n(.*?)\n\}", ir, re.DOTALL)
+        m = re.search(r"define\s+(?:internal\s+)?\w+\s+@transition\(.*?\n(.*?)\n\}", ir, re.DOTALL)
         assert m, "no se encontró la función transition en el IR"
         body = m.group(1)
         assert "br i1" not in body, "hot path contiene 'br i1' — no es branchless"

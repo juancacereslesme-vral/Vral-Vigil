@@ -98,3 +98,67 @@ def test_cli_reports_arl_diagnostics():
 def test_cli_rejects_bad_arl0():
     r, _ = _run_cli(["--arl0", "10"])
     assert r.returncode != 0
+
+
+# ── Objetivo en tiempo (--tick-period / --false-alarm-every) ─────────────────
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("text,seconds", [("7d", 604800), ("24h", 86400), ("90m", 5400),
+                                          ("45s", 45), ("3600", 3600), ("1w", 604800),
+                                          ("1.5h", 5400)])
+def test_parse_duration(text, seconds):
+    assert C.parse_duration(text) == seconds
+
+
+def test_parse_duration_rejects_garbage():
+    with pytest.raises(ValueError):
+        C.parse_duration("una semana")
+
+
+def test_resolve_default_without_tick_period_is_ticks():
+    a, src, note = C.resolve_arl0()
+    assert (a, src) == (1e5, "default_ticks") and note
+
+
+def test_resolve_default_with_tick_period_is_one_per_week():
+    a, src, note = C.resolve_arl0(tick_period=10.0)          # 604800 s / 10 s
+    assert (a, src, note) == (60480.0, "default_interval", None)
+
+
+def test_resolve_default_clamps_to_max_with_short_ticks():
+    # CWRU: ticks de 85 ms → una por semana serían 7.1e6 ticks: no calibrable
+    a, src, note = C.resolve_arl0(tick_period=0.085)
+    assert (a, src) == (C.ARL0_MAX, "default_interval")
+    assert "1e6" in note and "ticks más largos" in note
+
+
+def test_resolve_explicit_interval():
+    a, src, _ = C.resolve_arl0(false_alarm_every_s=86400, tick_period=1.0)
+    assert (a, src) == (86400.0, "false_alarm_every")
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(false_alarm_every_s=86400),                              # sin tick_period
+    dict(false_alarm_every_s=30 * 86400, tick_period=0.085),      # > 1e6 ticks
+    dict(false_alarm_every_s=5, tick_period=1.0),                 # < 100 ticks
+    dict(arl0=1e7),                                               # > 1e6
+    dict(arl0=1000, false_alarm_every_s=3600, tick_period=1.0),   # ambos
+])
+def test_resolve_rejects_impossible_requests(kwargs):
+    with pytest.raises(ValueError):
+        C.resolve_arl0(**kwargs)
+
+
+def test_cli_false_alarm_every():
+    r, out = _run_cli(["--tick-period", "1", "--false-alarm-every", "20m"])
+    assert r.returncode == 0, r.stdout + r.stderr
+    cus = out["diagnostics"]["cusum"]
+    assert cus["arl0_target"] == 1200 and cus["arl0_source"] == "false_alarm_every"
+    assert cus["false_alarms_per_day"] == round(86400 / 1200, 4)
+
+
+def test_cli_rejects_uncalibratable_interval():
+    r, _ = _run_cli(["--tick-period", "0.085", "--false-alarm-every", "30d"])
+    assert r.returncode != 0 and "1e6" in r.stderr

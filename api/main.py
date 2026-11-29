@@ -466,9 +466,10 @@ async def calibrate_endpoint(
     verdict1: str = Form("NORMAL", description="Nombre veredicto 1"),
     verdict2: str = Form("ALERTA", description="Nombre veredicto 2"),
     robust: bool  = Form(False, description="Usar MCD robusto en vez de OAS (tolera ~30% datos contaminados)"),
-    arl0: float = Form(1e5, description="ARL0 objetivo: ticks medios entre falsas alarmas en control [100, 1e6]"),
+    arl0: Optional[float] = Form(None, description="Alternativa en ticks: ARL0 objetivo [100, 1e6] (default sin tick_period: 1e5)"),
     k_sigma: float = Form(0.5, description="k = media + k_sigma·desvío del score en control [0, 5]"),
-    tick_period: Optional[float] = Form(None, description="Segundos por tick (solo para informar horas entre falsas alarmas)"),
+    tick_period: Optional[float] = Form(None, description="Segundos por tick. Con él, el objetivo se fija en tiempo (por defecto, una falsa alarma por semana)"),
+    false_alarm_hours: Optional[float] = Form(None, description="Una falsa alarma cada N horas en operación normal (requiere tick_period)"),
 ):
     client_ip = request.client.host if request.client else "unknown"
     if not _check_rate_limit(client_ip):
@@ -487,14 +488,18 @@ async def calibrate_endpoint(
     if cal_frac + held_frac >= 1.0:
         raise HTTPException(400, "cal_frac + held_frac debe ser < 1.0 (actual: {:.2f})".format(
             cal_frac + held_frac))
-    # Tope 1e6 (no 1e7 como la CLI): el coste de la simulación crece con el ARL0
-    # objetivo y la API tiene _CALIBRATE_TIMEOUT.
-    if not (100 <= arl0 <= 1e6):
-        raise HTTPException(400, "arl0 debe estar en [100, 1e6]")
     if not (0.0 <= k_sigma <= 5.0):
         raise HTTPException(400, "k_sigma debe estar en [0, 5]")
     if tick_period is not None and not (0 < tick_period <= 86400):
         raise HTTPException(400, "tick_period debe estar en (0, 86400] segundos")
+    if false_alarm_hours is not None and not (0 < false_alarm_hours <= 24 * 3650):
+        raise HTTPException(400, "false_alarm_hours debe estar en (0, 87600]")
+    # Misma regla que la CLI (tope 1e6 ticks: más allá el h no es fiable)
+    false_alarm_every_s = false_alarm_hours * 3600.0 if false_alarm_hours is not None else None
+    try:
+        _cal.resolve_arl0(arl0, false_alarm_every_s, tick_period)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
     content = await file.read()
     if len(content) > _MAX_CSV:
@@ -518,6 +523,7 @@ async def calibrate_endpoint(
             verdict2=verdict2,
             robust=robust,
             arl0=arl0,
+            false_alarm_every_s=false_alarm_every_s,
             k_sigma=k_sigma,
             tick_period=tick_period,
         )

@@ -2,16 +2,27 @@
 
 [![ci](https://github.com/juancacereslesme-vral/Vral-Vigil/actions/workflows/ci.yml/badge.svg)](https://github.com/juancacereslesme-vral/Vral-Vigil/actions/workflows/ci.yml)
 
-VRAL is a domain-specific language that compiles short declarative
-specifications into deterministic, malloc-free anomaly detection code
-for embedded targets — from x86-64 servers to ARM Cortex-M0+
-microcontrollers, without source modifications.
+VRAL compiles alarm and anomaly-detection rules into deterministic,
+malloc-free code for embedded targets — from x86-64 servers to ARM
+Cortex-M0+ microcontrollers, without source modifications.
 
-A `.vral` specification declares a sensor payload, a statistical model
-(Mahalanobis distance + leaky CUSUM), and a verdict transition. The
-compiler emits LLVM IR with every arithmetic step traceable to the
-source. On hard-float targets the hot path is branchless — verified
-directly against the disassembled object, not just asserted from source.
+The rules can be written in three ways:
+- **A spreadsheet,** with one row per measurement point.
+- **A short `alarm` block.**
+- **A full `.vral` domain** with its own statistical model, such as a
+  Mahalanobis distance with a leaky CUSUM.
+
+The compiler emits LLVM IR with every arithmetic step traceable to the
+source. On hard-float targets the hot path is branchless, verified against
+the disassembled object rather than just asserted from source.
+
+**What VRAL guarantees, and what it does not.**
+- **What it guarantees:** the compiled code does exactly what the rule says.
+  It is checked bit for bit against a reference implementation, with no
+  heap, no libc and no data-dependent branches.
+- **What it does not do:** make a rule better at detecting faults. That
+  depends on the rule. VRAL's own Mahalanobis + CUSUM detector failed
+  pre-registered run-to-failure tests (see the case study below).
 
 ## Installation
 
@@ -155,7 +166,23 @@ python3 vigil/reproduce.py --download      # downloads 5 CWRU files (~17 MB), Li
 `--lib-3d`/`--lib-2d` accept libraries already compiled elsewhere (for
 example on Windows).
 
-## Validated case study: VIGIL (bearing fault detection)
+## Case study: VIGIL (bearing faults)
+
+What held and what did not:
+
+- **CWRU (seeded faults): smoke test passed.** The detector alarms on the
+  first window of every fault recording. CWRU compares healthy recordings
+  with recordings of bearings that already have a fault, so almost any
+  method tells them apart. It does not show that a fault is caught while it
+  develops.
+- **Run-to-failure (NASA IMS, FEMTO, XJTU-SY), pre-registered: failed.** On
+  the data that matters, the built-in detector caught 35% of failures, with
+  false alarms in 83% of runs, behind a plain threshold on RMS.
+- **What held throughout is the compiler.** The same verdicts on x86-64
+  and Cortex-M4F, branch-free kernels, and the alarm logic that worked
+  reproduced exactly.
+
+### CWRU (seeded faults)
 
 Evaluated on the CWRU Bearing Data Center benchmark (1797 RPM, 12 kHz),
 with windows of 1024 samples (85 ms per tick) and the calibrator above.
@@ -278,7 +305,7 @@ See [`docs/AXIOMS.md`](docs/AXIOMS.md) and run
 | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | VRAL vs hand-written C vs Rust, same LLVM |
 | [`docs/API.md`](docs/API.md) | Compilation-as-a-Service API reference |
 | [`architecture/no-syscalls.md`](architecture/no-syscalls.md) | Architectural rationale for the no-syscalls constraint |
-| [`examples/`](examples/) | Example specs. `motor_health` is the validated VIGIL CWRU domain; `server_health` and `server_temp` are templates without published evaluation; `examples/untested/` (aircraft, wind turbine, F1, rocket engine) compile but have not been calibrated |
+| [`examples/`](examples/) | Example specs. `motor_health` is the VIGIL CWRU domain (a smoke test on seeded faults; see the case study for its limits); `server_health` and `server_temp` are templates without published evaluation; `examples/untested/` (aircraft, wind turbine, F1, rocket engine) compile but have not been calibrated |
 
 ## Try it — Compiler as a Service
 

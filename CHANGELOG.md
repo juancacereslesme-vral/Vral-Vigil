@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Textos públicos corregidos.** README, landing, whitepaper, `paper.md` y
+  `examples/README.md` ya no presentan CWRU como validación del detector.
+  - **Qué es CWRU:** una prueba de humo con fallos provocados.
+  - **Qué pasó con datos hasta el fallo:** el detector propio falló las
+    pruebas preregistradas.
+  - **Qué garantiza VRAL:** que el código compilado hace exactamente lo que
+    dice la regla. No garantiza que la regla detecte bien.
 - **Tabla de reglas (prototipo, `vralc/src/rules_table.py`).**
   - **Qué es:** un CSV con una fila por punto de medida (alerta, peligro,
     despeje y sus duraciones) que `vralc` reconoce por su contenido y compila

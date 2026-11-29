@@ -1,12 +1,18 @@
 # VRAL: A Compiled Domain-Specific Language for Verified Anomaly Detection Kernels
 
-**Juan Caceres** · June 2026
+**Juan Caceres** · June 2026, revised November 2026
 
 ---
 
 ## Abstract
 
-We present VRAL (Verified Runtime Anomaly Language), a domain-specific language for writing anomaly detection kernels that compile to native shared libraries with four structural guarantees: no heap allocation, no system calls, deterministic output, and branchless execution. These properties are enforced by the compiler's verifier pass — they cannot be violated by the domain author. VRAL targets embedded systems and safety-critical applications where ML frameworks are unusable due to allocation, latency, or auditability requirements. We describe the language design, compiler architecture, and calibration pipeline, then validate the approach with VIGIL CWRU, a bearing fault detector on the public Case Western Reserve University (CWRU) bearing dataset, a laboratory test rig. Calibrated for one false alarm per ~24 h, it raises no alarm on held-out normal data and alarms on the first window for all four fault types tested; the compiled kernel runs in a few nanoseconds per tick.
+We present VRAL (Verified Runtime Anomaly Language), a domain-specific language for writing anomaly detection kernels that compile to native shared libraries with four structural guarantees: no heap allocation, no system calls, deterministic output, and branchless execution. These properties are enforced by the compiler's verifier pass — they cannot be violated by the domain author. VRAL targets embedded systems and safety-critical applications where ML frameworks are unusable due to allocation, latency, or auditability requirements. We describe the language design, compiler architecture, and calibration pipeline, and evaluate VIGIL, a bearing fault detector written in VRAL, on four public bearing datasets.
+
+- **CWRU, a laboratory rig with seeded faults.** Calibrated for one false alarm per ~24 h, VIGIL raises no alarm on held-out normal data and alarms on the first window for all four fault types tested. This is a smoke test, not a degradation study.
+- **NASA IMS, FEMTO/PRONOSTIA and XJTU-SY, run-to-failure datasets, under protocols published before the data were downloaded.** The built-in Mahalanobis + CUSUM detector failed: it detected 35% of failures, with false alarms in 83% of runs, behind a plain threshold on RMS.
+- **The compiler's guarantees held throughout,** and VRAL reproduces the threshold logic that worked exactly.
+
+We therefore position VRAL as a compiler for alarm logic chosen by the engineer, not as a detector of its own. The compiled kernel runs in a few nanoseconds per tick.
 
 ---
 
@@ -23,7 +29,7 @@ This paper makes the following contributions:
 1. **Language design** — a minimal DSL that captures CUSUM-Mahalanobis anomaly detection with four compiler-enforced axioms (§3).
 2. **Compiler architecture** — a Python front-end that emits LLVM IR and links native `.so` files via Clang (§4).
 3. **Calibration pipeline** — a statistical workflow (OAS covariance estimation + a CUSUM threshold set for a target time between false alarms, by simulation) that maps raw CSV sensor data to model parameters (§5).
-4. **Empirical validation** — VIGIL CWRU, a bearing fault detector on the CWRU Bearing Dataset: calibrated for one false alarm per ~24 h, it detects all four tested fault types on the first window (§6).
+4. **Empirical evaluation** — VIGIL on the CWRU Bearing Dataset, a smoke test on seeded faults (§6.1–6.6). The same detector failed pre-registered run-to-failure tests on NASA IMS, FEMTO and XJTU-SY (§6.7).
 5. **Compiler as a Service** — a hosted compilation endpoint that accepts a `.vral` spec and returns a compiled binary for multiple target architectures (§7).
 
 ---
@@ -252,6 +258,15 @@ At 12 kHz sampling and W=1024, one tick corresponds to 85 ms of sensor data, sev
 
 ---
 
+### 6.7 Run-to-failure tests (pre-registered)
+
+CWRU cannot show whether a fault is caught while it develops. We therefore tested the detector on bearings run until they failed, with the protocol, the acceptance criteria and the stop rule published before the data were downloaded.
+
+- **NASA IMS, v1.** The detector warned 72 h before the end of the one clean failure, but raised 6094 per-tick alarms on healthy bearings against about 7 expected. The healthy signal drifts over weeks, and recording stops shift every bearing at once.
+- **FEMTO/PRONOSTIA and XJTU-SY, v2.** We added a supervision layer, designed on IMS: per-segment baselines, latched alarm episodes, a slowly adapting baseline and common-mode rejection. On the 23 evaluable runs, it detected 35% of failures, with false alarms in 83% of runs. A mean + 3σ band on RMS detected 70%, with false alarms in 61%. Both acceptance criteria failed, and the pre-registered rule required us to stop claiming the detector is effective.
+
+A post-hoc analysis (`vigil/experiment/analisis_fallos_v2.md`) finds the cause. The threshold is set in standard deviations of a reference only minutes long, while healthy run-in shifts the RMS level by about two of those standard deviations, 9–18%. The CUSUM is designed to accumulate exactly that kind of small, persistent shift. A physical threshold does better: alarm when the RMS doubles its baseline, held for one minute. It detected 21 of 23 failures, with false alarms in 3 of 23 runs. That result was chosen after seeing the data and needs a pre-registered test on new data. It is written in VRAL as an `alarm` rule (`docs/ALARM.md`).
+
 ## 7. Compiler as a Service
 
 We operate a public VRAL compilation service at [https://vral-vigil.onrender.com](https://vral-vigil.onrender.com). The service exposes two endpoints:
@@ -291,7 +306,9 @@ The no-syscall constraint shifts all I/O to an external orchestrator. The orches
 
 ### 8.3 Limitations
 
-**Speed-specificity.** The Mahalanobis-CUSUM model captures a specific operating point. Multi-regime operation requires one calibrated model instance per regime, with an orchestrator-level regime classifier. VRAL's 64-byte-per-instance footprint makes this practical but adds orchestrator complexity.
+**Detection on degrading bearings.** The built-in Mahalanobis-CUSUM detector failed the pre-registered run-to-failure tests (§6.7). VRAL's guarantees concern the compiled code, not the quality of the rule it compiles.
+
+**Speed-specificity.** The Mahalanobis-CUSUM model captures a specific operating point. Multi-regime operation requires one calibrated model instance per regime, with an orchestrator-level regime classifier. The `alarm` rules select a baseline per speed band inside the kernel, but this has only been tested on synthetic data. VRAL's 64-byte-per-instance footprint makes this practical but adds orchestrator complexity.
 
 **Normality assumption.** The chi-squared interpretation of Mahalanobis distance assumes multivariate normal features. The log-kurtosis transformation improves normality for impulsive features but does not guarantee it. Non-normal features inflate the theoretical FPR bound; the block-bootstrap model of the threshold calibration compensates empirically but does not provide a formal guarantee.
 
@@ -299,13 +316,13 @@ The no-syscall constraint shifts all I/O to an external orchestrator. The orches
 
 ### 8.4 Comparison with ONNX Runtime Micro (ORT-micro)
 
-ONNX Runtime Micro targets similar embedded deployment scenarios. ORT-micro supports a wider range of operators and model architectures, including neural networks. VRAL is narrower: it only expresses CUSUM-Mahalanobis detectors. In exchange, VRAL provides formal axiom guarantees that ORT-micro does not — no allocation is a build-time property in VRAL, not a runtime configuration option. For the class of problems VRAL addresses (statistical process control on structured tabular features), the tradeoff is favorable.
+ONNX Runtime Micro targets similar embedded deployment scenarios. ORT-micro supports a wider range of operators and model architectures, including neural networks. VRAL is narrower: it expresses threshold, band and CUSUM-type rules over tabular features. In exchange, VRAL provides formal axiom guarantees that ORT-micro does not — no allocation is a build-time property in VRAL, not a runtime configuration option. For the class of problems VRAL addresses (statistical process control on structured tabular features), the tradeoff is favorable.
 
 ---
 
 ## 9. Conclusion
 
-We presented VRAL, a domain-specific language for verified anomaly detection kernels. The language enforces four structural guarantees (no heap, no syscalls, deterministic output, branchless execution) through a verifier pass that makes violations structurally impossible. The calibration pipeline provides a one-command workflow from raw sensor CSV to deployable model parameters. The VIGIL CWRU case study, calibrated for one false alarm per ~24 h, detects all tested fault types on the first window, and the compiled kernel runs in a few nanoseconds per tick.
+We presented VRAL, a domain-specific language for verified anomaly detection kernels. The language enforces four structural guarantees (no heap, no syscalls, deterministic output, branchless execution) through a verifier pass that makes violations structurally impossible. The calibration pipeline provides a one-command workflow from raw sensor CSV to deployable model parameters. The VIGIL case study separates the two halves of the claim. The compiled code behaved exactly as specified on every target and dataset, and runs in a few nanoseconds per tick. The built-in detector, however, passed only the CWRU smoke test and failed the pre-registered run-to-failure tests, where a simple physical threshold on RMS did better. VRAL's value is compiling the engineer's alarm logic with these guarantees.
 
 VRAL is available as a hosted compiler service. The domain specification for a complete bearing fault detector is 39 lines. The compiled kernel footprint is 64 bytes per instance.
 

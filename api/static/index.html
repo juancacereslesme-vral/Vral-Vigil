@@ -514,10 +514,13 @@
           <span class="hl">Get native code.</span>
         </h2>
         <p class="lead">
-          VRAL is a tiny language that turns an anomaly detection spec into a
+          VRAL turns your alarm rules (a spreadsheet, a short alarm block or a full
+          detection spec) into a
           <strong style="color:var(--text)">deterministic, no-malloc binary</strong>
           — callable from C, Python, Julia, Rust or Go.
           One spec compiles to 9 targets: Linux servers, Raspberry Pi, STM32, RP2040, ESP32-C3.
+          VRAL guarantees the binary does exactly what the rule says. How well the rule
+          catches faults depends on the rule.
         </p>
         <div class="hero-cta">
           <a href="#demo" class="btn-primary">Try it live →</a>
@@ -600,7 +603,7 @@
       <div class="feature-card">
         <div class="feature-icon">📊</div>
         <h4>Data-driven calibration</h4>
-        <p>Upload CSV from normal operation. The calibrator fits a multivariate Gaussian using OAS shrinkage and validates FPR on held-out data.</p>
+        <p>Upload CSV from normal operation. The calibrator fits a multivariate Gaussian (OAS shrinkage) and sets the threshold for a target time between false alarms, estimated by simulation. Short held-out data only catch gross errors.</p>
       </div>
       <div class="feature-card">
         <div class="feature-icon">📡</div>
@@ -1069,8 +1072,11 @@ verdict := C.motorhealth_transition(
     <div class="section-label">Evidence &amp; Limitations</div>
     <h2 class="section-title">What we know (and what we don't)</h2>
     <p class="section-body">
-      VRAL has been validated on one public benchmark dataset (CWRU Bearing, 1797 RPM, 12 kHz).
-      Results are reproducible but narrow — honest scoping matters more than overclaiming.
+      VRAL has been tested on four public bearing datasets: CWRU (seeded faults, a smoke test)
+      and three run-to-failure sets (NASA IMS, FEMTO, XJTU-SY) under pre-registered protocols.
+      The compiler's guarantees held on all of them. The built-in detector did not hold up
+      on run-to-failure data. Results are reproducible but narrow: honest scoping matters
+      more than overclaiming.
     </p>
 
     <div class="tos-columns">
@@ -1106,8 +1112,13 @@ verdict := C.motorhealth_transition(
               on all 32 runs: VRAL's demonstrated value is compiling your alarm logic deterministically, not
               a detector of its own
               (<a href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/vigil/experiment/resultados_rtf_v2.md">results</a>).</li>
-          <li><strong>No production validation.</strong> Results are on CWRU and NASA IMS, academic
-              benchmarks. Field validation on real industrial hardware has not been performed.</li>
+          <li><strong>No production validation.</strong> Results are on CWRU, NASA IMS, FEMTO and
+              XJTU-SY, academic benchmarks. Field validation on real industrial hardware has not
+              been performed.</li>
+          <li><strong>Alarm rules from a spreadsheet are a prototype.</strong> A rule of "RMS above
+              2× its baseline for 1 minute" caught 21 of 23 failures with false alarms in 3 of 23
+              runs, but it was chosen after seeing that data; it needs a pre-registered test on new
+              data. Speed bands have only been tested on synthetic data.</li>
           <li><strong>Static model.</strong> VRAL does not retrain or adapt online after deployment.</li>
           <li><strong>Softfloat targets are not constant-time.</strong> Cortex-M0+, bare RISC-V
               without F-extension route float ops through compiler-rt; timing is data-dependent.</li>

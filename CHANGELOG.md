@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- **Reglas de alarma probadas fuera del host x86-64 con LLVM**
+  (`vralc/tests/test_alarm_targets.py`, en CI):
+  - **Cortex-M4F y Cortex-M3 en QEMU:** el `.o` de vralc reproduce bit a bit
+    los veredictos y el estado de la referencia en 3000 capturas, tanto en
+    coma flotante por hardware como por software.
+  - **Backend C:** coincide bit a bit con la referencia en las cuatro
+    especificaciones de alarma, y con el backend LLVM en un dominio con NaN.
+- **Backend C (`cgen.py`) corregido.** Nunca se había compilado frente a una
+  referencia, y tenía cuatro errores:
+  - **El estado iba en un puntero por campo,** mientras que el `.h` generado
+    declara un único `float* state`, así que un dominio con estado no
+    compilaba con su cabecera. Ahora usa la misma ABI que el backend LLVM.
+  - **`anynonfinite(c.payload)`** aplicaba `isfinite` al puntero, no a cada
+    elemento.
+  - **Los literales salían con 8 cifras significativas.** Ahora salen con 9,
+    las necesarias para que un float32 vuelva exacto.
+  - **`max`/`min` con NaN** no seguían la semántica del backend LLVM (si un
+    operando es NaN, el resultado es el otro). Ahora sí.
+
+  El arnés que genera `/v1/test` (`test_gen.py`) pasa a la misma ABI.
+
 ## v0.5.0 — 2026-11-29
 
 **En resumen:**

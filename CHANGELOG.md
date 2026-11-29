@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Windows.** `compiler.py` importaba `resource` (solo POSIX) y fallaba al
+  arrancar. Ahora los rlimits y el kill por grupo de procesos son solo
+  POSIX; en Windows el timeout de clang mata el proceso con `kill()`. Allí
+  funcionan `--emit-ir` y los `.o` bare-metal (`--target thumbv7em-none-eabihf`,
+  etc.); pedir una `.so` de Linux da un mensaje claro en vez de un error.
+  Los `.vral`, `.ll`, `.h` y CSV se leen y escriben en UTF-8 (los CSV
+  aceptan BOM de Excel). Nuevo job `windows` en CI (tests sin
+  integración, IR, `.o` de Cortex-M y el paquete pip).
+- **Paquete pip.** `pyproject.toml`: `pip install
+  git+https://github.com/juancacereslesme-vral/Vral-Vigil` instala los
+  comandos `vralc` y `vralc-calibrate` (extra `[calibrate]` para numpy y
+  scipy). CI lo instala en un venv limpio y compila un ejemplo.
+
 ## v0.3.0 — 2026-11-29
 
 **Compatibilidad de la API:** `/v1/calibrate` acepta `arl0`, `k_sigma` y

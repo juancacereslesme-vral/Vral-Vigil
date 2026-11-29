@@ -35,6 +35,11 @@ def test_citation_matches():
     assert m and m.group(1).strip("\"'") == VERSION
 
 
+def test_pyproject_matches():
+    m = re.search(r'^version\s*=\s*"([^"]+)"', _read("pyproject.toml"), re.M)
+    assert m and m.group(1) == VERSION
+
+
 def test_landing_matches():
     html = _read("api/static/index.html")
     shown = re.findall(r"\bv(\d+\.\d+) alpha\b", html)

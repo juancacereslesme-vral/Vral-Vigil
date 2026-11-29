@@ -181,9 +181,18 @@ What held and what did not:
 - **Run-to-failure (NASA IMS, FEMTO, XJTU-SY), pre-registered: failed.** On
   the data that matters, the built-in detector caught 35% of failures, with
   false alarms in 83% of runs, behind a plain threshold on RMS.
-- **What held throughout is the compiler.** The same verdicts on x86-64
-  and Cortex-M4F, branch-free kernels, and the alarm logic that worked
-  reproduced exactly.
+- **A simple physical rule passed a pre-registered test on new data.**
+  The rule is: alarm when RMS stays above 2× its baseline for 1 min, clear
+  below 1.5× for 10 min. On the Paderborn run-to-failure set (variable speed
+  and load, 13 runs) it caught 11 of 13 failures, with false alarms in 2 of
+  13 runs; the criteria were ≥ 70% and ≤ 20%.
+  - **The margin is one run.** Counting a run with a defective speed file
+    makes it fail.
+  - **Speed bands made no difference** on this rig.
+  - **Details:** [`resultados_rtf_v3.md`](vigil/experiment/resultados_rtf_v3.md).
+- **What held throughout is the compiler.** The same verdicts on x86-64,
+  Cortex-M4F and Cortex-M3, branch-free kernels, and the alarm logic that
+  worked reproduced exactly.
 
 ### CWRU (seeded faults)
 

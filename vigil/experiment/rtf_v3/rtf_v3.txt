@@ -1,0 +1,93 @@
+##### PRINCIPAL (criterios del preregistro) #####
+== v3 Paderborn: 13 ensayos evaluables ==
+M1: detecta 11/13, ensayos con FA 2/13, antelación mediana 3.06 h | zona sana 30 %: 12/13 y 1/13
+M2: detecta 11/13, ensayos con FA 2/13, antelación mediana 2.95 h | zona sana 30 %: 12/13 y 1/13
+B1: detecta 11/13, ensayos con FA 4/13, antelación mediana 3.14 h | zona sana 30 %: 12/13 y 3/13
+G1 (M1 detecta >= 70 %): CUMPLE
+G2 (M1 con FA <= 20 %): CUMPLE
+G3 (velocidad variable, 10 ensayos): M1 detecta 8 con FA en 2; M2 detecta 8 con FA en 2
+Veredicto: REGLA VALIDADA; bandas de velocidad: sin afirmación
+
+##### SENSIBILIDAD A: ensayos defectuosos con la consigna #####
+== v3 Paderborn: 14 ensayos evaluables ==
+M1: detecta 11/14, ensayos con FA 3/14, antelación mediana 3.06 h | zona sana 30 %: 13/14 y 1/14
+M2: detecta 11/14, ensayos con FA 3/14, antelación mediana 2.95 h | zona sana 30 %: 13/14 y 1/14
+B1: detecta 11/14, ensayos con FA 5/14, antelación mediana 3.14 h | zona sana 30 %: 13/14 y 3/14
+G1 (M1 detecta >= 70 %): CUMPLE
+G2 (M1 con FA <= 20 %): NO CUMPLE
+G3 (velocidad variable, 11 ensayos): M1 detecta 8 con FA en 3; M2 detecta 8 con FA en 3
+Veredicto: REGLA NO VALIDADA; bandas de velocidad: sin afirmación
+
+##### SENSIBILIDAD B: literal, velocidad medida en todos #####
+== v3 Paderborn: 13 ensayos evaluables ==
+fuera: B04 (no evaluable)
+M1: detecta 11/13, ensayos con FA 2/13, antelación mediana 3.06 h | zona sana 30 %: 12/13 y 1/13
+M2: detecta 11/13, ensayos con FA 2/13, antelación mediana 2.95 h | zona sana 30 %: 12/13 y 1/13
+B1: detecta 11/13, ensayos con FA 4/13, antelación mediana 3.14 h | zona sana 30 %: 12/13 y 3/13
+G1 (M1 detecta >= 70 %): CUMPLE
+G2 (M1 con FA <= 20 %): CUMPLE
+G3 (velocidad variable, 10 ensayos): M1 detecta 8 con FA en 2; M2 detecta 8 con FA en 2
+Veredicto: REGLA VALIDADA; bandas de velocidad: sin afirmación
+
+Velocidad medida / consigna (mediana): B02 1.003, B03 0.999, B04 0.499, B06 0.999, B07 1.001, B08 1.001, B09 1.001, B10 1.001, B11 1.003, B12 1.001, B13 1.002, B14 1.001, B15 1.001, B17 1.000
+Archivo de condiciones defectuoso (fuera de los criterios): B04
+B02 [velocidad medida]: 1116 capturas, 5.6 h, velocidad variable (753-3001 rpm, medida/consigna 1.003)
+  M1: FA 0 (primera -), detecta sí (antelación 1.31 h)
+  M2: FA 0 (primera -), detecta sí (antelación 1.31 h)
+  B1: FA 0 (primera -), detecta sí (antelación 1.33 h)
+B03 [velocidad medida]: 614 capturas, 3.2 h, velocidad variable (2396-2995 rpm, medida/consigna 0.999)
+  M1: FA 0 (primera -), detecta sí (antelación 0.28 h)
+  M2: FA 0 (primera -), detecta sí (antelación 0.29 h)
+  B1: FA 0 (primera -), detecta sí (antelación 0.34 h)
+B04 [velocidad medida]: 1114 capturas, 5.7 h, velocidad variable (374-1494 rpm, medida/consigna 0.499)
+  M1: FA 0 (primera -), detecta no (antelación -)
+  M2: FA 0 (primera -), detecta no (antelación -)
+  B1: FA 1 (primera 2.22 h), detecta no (antelación -)
+B06 [velocidad medida]: 12965 capturas, 66.5 h, velocidad variable (750-3596 rpm, medida/consigna 0.999)
+  M1: FA 0 (primera -), detecta sí (antelación 15.48 h)
+  M2: FA 0 (primera -), detecta sí (antelación 15.94 h)
+  B1: FA 40 (primera 1.04 h), detecta sí (antelación 32.94 h)
+B07 [velocidad medida]: 6393 capturas, 67.6 h, velocidad variable (748-3000 rpm, medida/consigna 1.001)
+  M1: FA 0 (primera -), detecta sí (antelación 0.02 h)
+  M2: FA 0 (primera -), detecta sí (antelación 0.02 h)
+  B1: FA 0 (primera -), detecta sí (antelación 1.11 h)
+B08 [velocidad medida]: 1827 capturas, 10.6 h, velocidad variable (750-3000 rpm, medida/consigna 1.001)
+  M1: FA 0 (primera -), detecta sí (antelación 3.56 h)
+  M2: FA 0 (primera -), detecta sí (antelación 3.56 h)
+  B1: FA 0 (primera -), detecta sí (antelación 3.58 h)
+B09 [velocidad medida]: 1813 capturas, 12.1 h, velocidad variable (751-2997 rpm, medida/consigna 1.001)
+  M1: FA 1 (primera 1.61 h), detecta no (antelación -)
+  M2: FA 1 (primera 1.61 h), detecta no (antelación -)
+  B1: FA 1 (primera 1.46 h), detecta no (antelación -)
+B10 [velocidad medida]: 3224 capturas, 19.0 h, velocidad variable (1-2973 rpm, medida/consigna 1.001)
+  M1: FA 0 (primera -), detecta sí (antelación 3.06 h)
+  M2: FA 0 (primera -), detecta sí (antelación 2.95 h)
+  B1: FA 0 (primera -), detecta sí (antelación 3.14 h)
+B11 [velocidad medida]: 1953 capturas, 8.8 h, velocidad variable (1505-2706 rpm, medida/consigna 1.003)
+  M1: FA 1 (primera 3.25 h), detecta no (antelación -)
+  M2: FA 1 (primera 3.29 h), detecta no (antelación -)
+  B1: FA 2 (primera 2.25 h), detecta no (antelación -)
+B12 [velocidad medida]: 767 capturas, 2.5 h, velocidad variable (1503-2700 rpm, medida/consigna 1.001)
+  M1: FA 0 (primera -), detecta sí (antelación 0.58 h)
+  M2: FA 0 (primera -), detecta sí (antelación 0.89 h)
+  B1: FA 0 (primera -), detecta sí (antelación 1.04 h)
+B13 [velocidad medida]: 19417 capturas, 65.6 h, velocidad variable (1503-2705 rpm, medida/consigna 1.002)
+  M1: FA 0 (primera -), detecta sí (antelación 5.91 h)
+  M2: FA 0 (primera -), detecta sí (antelación 5.81 h)
+  B1: FA 1 (primera 22.25 h), detecta sí (antelación 6.01 h)
+B14 [velocidad medida]: 12317 capturas, 175.8 h, velocidad constante (12-2705 rpm, medida/consigna 1.001)
+  M1: FA 0 (primera -), detecta sí (antelación 1.30 h)
+  M2: FA 0 (primera -), detecta sí (antelación 1.30 h)
+  B1: FA 0 (primera -), detecta sí (antelación 1.93 h)
+B15 [velocidad medida]: 22567 capturas, 76.0 h, velocidad constante (2698-2705 rpm, medida/consigna 1.001)
+  M1: FA 0 (primera -), detecta sí (antelación 3.64 h)
+  M2: FA 0 (primera -), detecta sí (antelación 3.64 h)
+  B1: FA 0 (primera -), detecta sí (antelación 5.46 h)
+B17 [velocidad medida]: 2733 capturas, 16.4 h, velocidad constante (2697-2704 rpm, medida/consigna 1.000)
+  M1: FA 0 (primera -), detecta sí (antelación 3.22 h)
+  M2: FA 0 (primera -), detecta sí (antelación 3.22 h)
+  B1: FA 0 (primera -), detecta sí (antelación 3.48 h)
+B04 [velocidad consigna]: 1114 capturas, 5.7 h, velocidad variable (750-2996 rpm, medida/consigna 0.499)
+  M1: FA 1 (primera 2.24 h), detecta no (antelación -)
+  M2: FA 1 (primera 2.25 h), detecta no (antelación -)
+  B1: FA 1 (primera 2.22 h), detecta no (antelación -)

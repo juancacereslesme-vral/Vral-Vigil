@@ -490,6 +490,43 @@ def cmd_evaluate(a):
     print(text)
 
 
+def cmd_posthoc(a):
+    """POSTERIOR, no preregistrado: en los ensayos donde M1 da una alarma en la
+    primera mitad, ¿la vibración vuelve a su nivel (falsa alarma) o sigue
+    subiendo hasta el final (degradación temprana)?"""
+    out = pathlib.Path(a.out)
+    lines = ["POSTERIOR (no preregistrado). Máximo de RMS/línea base de su banda (mediana por décimo"
+             " de vida) y comportamiento de la alarma M1 desde que se enciende."]
+    for run, speed in (("B09", "medida"), ("B11", "medida"), ("B04", "consigna"), ("B07", "medida")):
+        data, _ = load_run(out, run)
+        t, X = data["t"], data["X"].copy()
+        if speed == "consigna":
+            X[:, 2] = data["rpm_set"]
+        spec = alarm_spec(run)
+        ref1, _ = _ref_end_for_bands(t, X, spec.bands)
+        raw, model = run_alarm(t, X, spec, ref1)
+        starts = episodes(t, raw, ref1)
+        life = t[-1] - t[0]
+        k = np.full(len(t), -1)
+        for b in range(spec.n_bands):
+            k[(X[:, 2] > spec.bands[b]) & (X[:, 2] <= spec.bands[b + 1])] = b
+        base = np.array([[model["base_rms_{}_{}".format(c, b)] for b in range(spec.n_bands)] for c in ("a", "c")])
+        ratio = np.full(len(t), np.nan)
+        ok = k >= 0
+        ratio[ok] = np.maximum(X[ok, 0] / base[0, k[ok]], X[ok, 1] / base[1, k[ok]])
+        with np.errstate(all="ignore"):
+            dec = [np.nanmedian(ratio[(t >= life * i / 10) & (t < life * (i + 1) / 10)]) for i in range(10)]
+        after = t >= starts[0] if starts else np.zeros(len(t), bool)
+        lines.append("{} (velocidad {}): vida {:.1f} h; episodios M1 en h {}; alarma encendida en el {:.0%} de las "
+                     "capturas desde la primera; última alarma a {:.1f} h".format(
+                         run, speed, life / 3600, [round(s / 3600, 2) for s in starts],
+                         raw[after].mean() if starts else 0.0, t[raw][-1] / 3600 if raw.any() else -1))
+        lines.append("   por décimo de vida: " + " ".join("{:.2f}".format(d) for d in dec))
+    text = "\n".join(lines) + "\n"
+    (out / "rtf_v3_posterior.txt").write_text(text, encoding="utf-8")
+    print(text, end="")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -501,8 +538,10 @@ def main():
     f.add_argument("--local", action="append", help="procesar un zip local (prueba)")
     e = sub.add_parser("evaluate")
     e.add_argument("--out", required=True)
+    ph = sub.add_parser("posthoc", help="análisis posterior, no preregistrado")
+    ph.add_argument("--out", required=True)
     a = ap.parse_args()
-    {"fetch": cmd_fetch, "evaluate": cmd_evaluate}[a.cmd](a)
+    {"fetch": cmd_fetch, "evaluate": cmd_evaluate, "posthoc": cmd_posthoc}[a.cmd](a)
 
 
 if __name__ == "__main__":

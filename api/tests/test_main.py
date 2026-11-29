@@ -422,6 +422,61 @@ def test_calibrate_returns_valid_model():
 
 
 @pytest.mark.integration
+def test_calibrate_reports_arl0_diagnostics():
+    r = client.post(
+        "/v1/calibrate",
+        data={"domain": "ArlCheck", "arl0": "1000", "tick_period": "0.085"},
+        files={"file": _csv_file(rows=400)},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    cus = body["diagnostics"]["cusum"]
+    assert cus["method"] == "arl0_target"
+    assert cus["arl0_target"] == 1000
+    assert cus["in_control_score"]["mean"] < body["model"]["k"]
+    assert cus["mean_hours_between_false_alarms"] is not None
+
+
+def test_calibrate_arl0_out_of_range():
+    for bad in ("10", "1e7"):
+        r = client.post(
+            "/v1/calibrate",
+            data={"domain": "Test", "arl0": bad},
+            files={"file": _csv_file(rows=50)},
+        )
+        assert r.status_code == 400, (bad, r.text)
+
+
+def test_calibrate_k_sigma_out_of_range():
+    r = client.post(
+        "/v1/calibrate",
+        data={"domain": "Test", "k_sigma": "-1"},
+        files={"file": _csv_file(rows=50)},
+    )
+    assert r.status_code == 400
+
+
+def test_error_detail_keeps_clang_stderr():
+    """'vralc: error en clang:' sin las líneas siguientes no le dice nada al usuario."""
+    from api.main import _error_detail
+    log = ("ruido previo\n"
+           "vralc: error en clang:\n"
+           "/tmp/tmpab12cd/domain.ll:42:3: error: multiple definition of local value named 'kt_d20'\n")
+    detail = _error_detail(log)
+    assert detail.startswith("vralc: error en clang:")
+    assert "multiple definition" in detail
+    assert "/tmp/tmp" not in detail and "<build>/domain.ll" in detail
+    assert "ruido previo" not in detail
+
+
+def test_error_detail_truncates_long_logs():
+    from api.main import _error_detail, _MAX_ERROR_CHARS
+    detail = _error_detail("vralc: error en clang:\n" + "x" * (3 * _MAX_ERROR_CHARS))
+    assert len(detail) < _MAX_ERROR_CHARS + 50
+    assert detail.endswith("(truncado)")
+
+
+@pytest.mark.integration
 def test_calibrate_robust_returns_valid_model():
     """--robust (MCD) debe devolver un modelo con estimator=MCD en diagnósticos."""
     r = client.post(

@@ -16,7 +16,7 @@ La primera fila puede ser header con nombres de features (se detecta auto).
 Salida: modelo.json con mean, inv_cov, k, h, decay + diagnósticos + snippet C.
 """
 
-import argparse, csv, json, math, sys, os, pathlib, datetime
+import argparse, csv, json, math, sys, os, pathlib, datetime, re
 import numpy as np
 from scipy.stats import shapiro
 
@@ -225,6 +225,73 @@ def _h_for_arl0(M: np.ndarray, k: float, decay: float, arl_target: float,
     return hi, arl_hi
 
 
+# ── Objetivo de falsas alarmas en tiempo ─────────────────────────────────────
+# El ARL0 se mide en ticks, pero lo que importa en planta es cada cuánto tiempo
+# salta una falsa alarma. Con --tick-period el objetivo se fija en tiempo
+# (default: una por semana). Tope 1e6 ticks: con el presupuesto de simulación
+# (_ARL_MAX_DRAWS) ya solo se esperan ~8 alarmas simuladas (error ≈ 35 %); más
+# allá el h no sería fiable. Para espaciar más las falsas alarmas hay que
+# decidir sobre ticks más largos (ventanas más espaciadas).
+
+ARL0_MIN, ARL0_MAX = 100.0, 1e6
+DEFAULT_ARL0_TICKS = 1e5
+DEFAULT_FALSE_ALARM_EVERY_S = 7 * 86400.0
+
+
+def parse_duration(text: str) -> float:
+    """'7d', '24h', '90m', '45s' o segundos a secas → segundos."""
+    m = re.fullmatch(r"\s*([0-9]*\.?[0-9]+)\s*([smhdw]?)\s*", str(text).lower())
+    if not m:
+        raise ValueError("duración inválida: '{}' (ej: 7d, 24h, 90m, 3600)".format(text))
+    mult = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400, "w": 7 * 86400}[m.group(2)]
+    return float(m.group(1)) * mult
+
+
+def _fmt_duration(seconds: float) -> str:
+    for unit, size in (("días", 86400), ("h", 3600), ("min", 60)):
+        if seconds >= size:
+            return "{:.3g} {}".format(seconds / size, unit)
+    return "{:.3g} s".format(seconds)
+
+
+def resolve_arl0(arl0=None, false_alarm_every_s=None, tick_period=None):
+    """(arl0_ticks, fuente, nota). Fuentes: 'arl0' (explícito),
+    'false_alarm_every' (tiempo explícito), 'default_interval' (una por semana,
+    con tick_period) y 'default_ticks' (1e5 ticks, sin tick_period).
+    ValueError si el pedido explícito no se puede calibrar."""
+    if arl0 is not None and false_alarm_every_s is not None:
+        raise ValueError("indica el ARL0 en ticks o el intervalo entre falsas alarmas, no ambos")
+    if arl0 is not None:
+        if not ARL0_MIN <= arl0 <= ARL0_MAX:
+            raise ValueError("arl0 debe estar en [100, 1e6] ticks")
+        return float(arl0), "arl0", None
+    if false_alarm_every_s is not None:
+        if not tick_period:
+            raise ValueError("el intervalo entre falsas alarmas requiere tick_period (segundos por tick)")
+        a = false_alarm_every_s / tick_period
+        if a < ARL0_MIN:
+            raise ValueError("una falsa alarma cada {} son {:.3g} ticks: el mínimo es 100".format(
+                _fmt_duration(false_alarm_every_s), a))
+        if a > ARL0_MAX:
+            raise ValueError(
+                "una falsa alarma cada {} con ticks de {:g} s son {:.3g} ticks; se puede calibrar "
+                "hasta 1e6 ticks (una cada {}). Decide sobre ticks más largos o pide un intervalo "
+                "menor".format(_fmt_duration(false_alarm_every_s), tick_period, a,
+                               _fmt_duration(ARL0_MAX * tick_period)))
+        return a, "false_alarm_every", None
+    if tick_period:
+        a = DEFAULT_FALSE_ALARM_EVERY_S / tick_period
+        if a > ARL0_MAX:
+            return ARL0_MAX, "default_interval", (
+                "el objetivo por defecto (una falsa alarma por semana) son {:.3g} ticks de {:g} s; "
+                "se usa el máximo calibrable, 1e6 ticks: una cada {}. Para espaciarlas más, decide "
+                "sobre ticks más largos".format(a, tick_period, _fmt_duration(ARL0_MAX * tick_period)))
+        return max(a, ARL0_MIN), "default_interval", None
+    return DEFAULT_ARL0_TICKS, "default_ticks", (
+        "objetivo en ticks (1e5) porque no se indicó tick_period; con tick_period se fija en "
+        "tiempo (por defecto, una falsa alarma por semana)")
+
+
 def _round_arl(v: float):
     """ARL para JSON: inf no es JSON válido → None (= ninguna alarma en la simulación)."""
     return None if math.isinf(v) else round(float(v), 1)
@@ -378,9 +445,16 @@ def calibrate(args):
         print("OAS shrinkage rho={:.4f}".format(rho))
 
     # Calibrar CUSUM (k, h) sobre held: h para un ARL0 objetivo
-    arl0_target = float(getattr(args, "arl0", 1e5))
     k_sigma     = float(getattr(args, "k_sigma", 0.5))
     tick_period = getattr(args, "tick_period", None)
+    try:
+        arl0_target, arl0_source, arl0_note = resolve_arl0(
+            getattr(args, "arl0", None), getattr(args, "false_alarm_every_s", None), tick_period)
+    except ValueError as e:
+        print("calibrate: {}".format(e), file=sys.stderr)
+        return 1
+    if arl0_note:
+        print("calibrate: nota — {}".format(arl0_note))
     if len(held) < 50:
         print("calibrate: advertencia — held-out de {} ticks; el ARL0 empírico se apoya "
               "en pocos datos (se recomiendan ≥50)".format(len(held)))
@@ -398,8 +472,8 @@ def calibrate(args):
     print("  ARL1 (score medio +{:.3g}) ~ {:.3g} ticks".format(
         cus["arl1_design_shift"]["delta"], cus["arl1_design_shift"]["arl1"]))
     if tick_period:
-        print("  Tiempo medio entre falsas alarmas ~ {:.3g} h".format(
-            arl0_target * tick_period / 3600.0))
+        print("  Objetivo: una falsa alarma cada ~{} en operación normal (~{:.3g} por día)".format(
+            _fmt_duration(arl0_target * tick_period), 86400.0 / (arl0_target * tick_period)))
 
     # FPR test (si hay datos)
     fpr_result = None
@@ -440,6 +514,8 @@ def calibrate(args):
                 "k_sigma":      k_sigma,
                 "in_control_score": {kk: round(vv, 6) for kk, vv in cus["in_control_score"].items()},
                 "arl0_target":  arl0_target,
+                "arl0_source":  arl0_source,
+                "arl0_note":    arl0_note,
                 "arl0_estimate": {name: _round_arl(v["arl0_at_h"])
                                   for name, v in cus["per_model"].items()},
                 "h_by_model":   {name: round(v["h"], 6) for name, v in cus["per_model"].items()},
@@ -451,6 +527,8 @@ def calibrate(args):
                 },
                 "mean_hours_between_false_alarms": (
                     round(arl0_target * tick_period / 3600.0, 3) if tick_period else None),
+                "false_alarms_per_day": (
+                    round(86400.0 / (arl0_target * tick_period), 4) if tick_period else None),
             },
             "fpr_test":    fpr_result,
         },
@@ -485,6 +563,7 @@ Ejemplos:
   python3 calibrate.py sensores.csv --output modelo.json
   python3 calibrate.py vibr.csv --features RMS_X RMS_Y Kurt --domain MotorSalud
   python3 calibrate.py datos.csv --cal-frac 0.7 --held-frac 0.2 --decay 0.95
+  python3 calibrate.py vibr.csv --tick-period 10 --false-alarm-every 30d
         """)
     p.add_argument("data",          help="CSV con una fila por tick, una columna por feature")
     p.add_argument("--output",  "-o", default="modelo.json", help="Archivo JSON de salida (default: modelo.json)")
@@ -496,19 +575,30 @@ Ejemplos:
     p.add_argument("--verdict1",       default="NORMAL",     help="Nombre del veredicto 1 (default: NORMAL)")
     p.add_argument("--verdict2",       default="ALERTA",     help="Nombre del veredicto 2 (default: ALERTA)")
     p.add_argument("--robust", action="store_true",          help="Usar MCD en vez de OAS (tolera ~30%% datos contaminados; requiere scikit-learn)")
-    p.add_argument("--arl0",     type=float, default=1e5,    help="ARL0 objetivo: ticks medios entre falsas alarmas en control (default: 1e5)")
+    p.add_argument("--tick-period", type=float, default=None,
+                   help="Segundos por tick. Con él, el objetivo de falsas alarmas se fija en tiempo "
+                        "(por defecto, una por semana)")
+    p.add_argument("--false-alarm-every", default=None, metavar="DURACIÓN",
+                   help="Una falsa alarma cada DURACIÓN en operación normal (ej: 7d, 24h, 90m; "
+                        "requiere --tick-period)")
+    p.add_argument("--arl0",     type=float, default=None,
+                   help="Alternativa en ticks: ARL0 objetivo en [100, 1e6] (default sin "
+                        "--tick-period: 1e5)")
     p.add_argument("--k-sigma",  type=float, default=0.5,    help="k = media + k_sigma·desvío del score en control (default: 0.5)")
-    p.add_argument("--tick-period", type=float, default=None, help="Segundos por tick, solo para informar horas entre falsas alarmas")
     args = p.parse_args()
 
-    if not 100 <= args.arl0 <= 1e7:
-        print("calibrate: --arl0 debe estar en [100, 1e7]", file=sys.stderr)
-        sys.exit(1)
     if not 0.0 <= args.k_sigma <= 5.0:
         print("calibrate: --k-sigma debe estar en [0, 5]", file=sys.stderr)
         sys.exit(1)
     if args.tick_period is not None and not args.tick_period > 0:
         print("calibrate: --tick-period debe ser > 0", file=sys.stderr)
+        sys.exit(1)
+    try:
+        args.false_alarm_every_s = (parse_duration(args.false_alarm_every)
+                                    if args.false_alarm_every is not None else None)
+        resolve_arl0(args.arl0, args.false_alarm_every_s, args.tick_period)
+    except ValueError as e:
+        print("calibrate: {}".format(e), file=sys.stderr)
         sys.exit(1)
 
     if not 0.1 <= args.cal_frac <= 0.8:

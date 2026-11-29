@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Benchmark VRAL vs C vs Rust con el mismo LLVM**
+  (`vigil/tests/bench_xlang/`, `docs/BENCHMARK.md`). Un harness en C llama
+  al C escrito a mano, a VRAL (con y sin `--fp-contract`) y a Rust (con y sin
+  `mul_add`) como `.so`, en estático y con ThinLTO entre lenguajes, y antes de
+  medir comprueba que todos dan los mismos veredictos que el C. En un Xeon
+  8280 con LLVM 23, la diferencia entre C, Rust y VRAL se explicaba por la FMA
+  y por las sumas `+0.0` del IR anterior, no por LLVM. Workflow `bench-xlang`:
+  lo compila y lo corre en cada PR que toca el compilador (prueba de humo, no
+  medición).
+
 - **Calibrador: `h` por ARL0 objetivo** (`vralc/src/calibrate.py`). La regla
   anterior (k = media/2, h = p99.9 de la trayectoria CUSUM del held-out) dejaba
   k por debajo de la media del score en control: deriva positiva, y ARL0 ≈

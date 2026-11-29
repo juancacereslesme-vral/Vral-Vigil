@@ -100,8 +100,22 @@ Hotelling T² model) and reported in `diagnostics.cusum`.
 
 ### Alarm rules (prototype)
 
-An `alarm` block states a threshold alarm the way a maintenance engineer
-would. It adds persistence, hysteresis and a baseline per speed band, and
+The easiest way needs no code: a spreadsheet saved as CSV, one row per
+measurement point. VRAL recognises it by its content:
+
+```
+tick;10 s
+señal;alerta;durante;peligro;durante;despeje;durante
+RMS horizontal;2;1 min;4;30 s;1,5;10 min
+```
+
+```bash
+vralc examples/reglas_rodamiento.csv --emit-lib     # .so + .h
+vralc examples/reglas_rodamiento.csv --emit-alarm   # the generated alarm block
+```
+
+The table becomes an `alarm` block, which can also be written by hand. It
+states a threshold alarm the way a maintenance engineer would. It adds persistence, hysteresis and a baseline per speed band, and
 compiles to an ordinary VRAL domain with the same guarantees:
 
 ```

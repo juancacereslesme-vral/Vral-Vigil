@@ -9,7 +9,7 @@ de Python en los 32 ensayos (`band_in_vral.py`).
 
 **Por qué falla y qué probar después (exploratorio):**
 [`analisis_fallos_v2.md`](analisis_fallos_v2.md) (`analisis_fallos_v2.py`).
-Diagnóstico de cada falsa alarma, 11 variantes y la propuesta de prueba v3
+Diagnóstico de cada falsa alarma, 16 variantes (incluida una campana de Gauss entre corridas) y la propuesta de prueba v3
 con datos nuevos.
 
 **Degradación hasta el fallo (NASA IMS), preregistrado:**

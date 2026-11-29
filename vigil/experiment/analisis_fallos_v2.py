@@ -15,6 +15,7 @@ Uso:
     python3 vigil/experiment/analisis_fallos_v2.py check    --cache DIR
     python3 vigil/experiment/analisis_fallos_v2.py diag     --cache DIR --dataset femto
     python3 vigil/experiment/analisis_fallos_v2.py level    --cache DIR
+    python3 vigil/experiment/analisis_fallos_v2.py bell     --cache DIR
     python3 vigil/experiment/analisis_fallos_v2.py variants --cache DIR --dataset xjtu \
         --variants B1,base,uni,ratio2 [--n-ref 144] [--no-rebaseline]
 
@@ -326,6 +327,94 @@ def cmd_level(a):
                                         float(np.mean(q[n:h] > 2)), float(q[n:h].max())))
 
 
+class Bell(SV.Detector):
+    """Campana de Gauss ajustada entre corridas: alarma si ln(RMS/base) supera
+    centro + z·ancho de la distribución sana de las otras corridas."""
+
+    def __init__(self, center, width, z=3.0):
+        self.c, self.w, self.z = center, width, z
+
+    def fit(self, ref, tick_s):
+        self.idx = rms_cols(ref.shape[1])
+        self.base = ref[:, self.idx].mean(0)
+
+    def step(self, x):
+        y = np.log(np.maximum(np.asarray(x, float)[self.idx], 1e-12) / self.base)
+        return bool(np.any(y > self.c + self.z * self.w))
+
+
+class Smooth(SV.Detector):
+    """Suavizado gaussiano causal del RMS (pesos de media campana sobre las últimas
+    W capturas, σ = s capturas) antes de la regla de m veces la línea base."""
+
+    def __init__(self, m=2.0, W=7, s=2.0):
+        self.m, self.W = m, W
+        w = np.exp(-0.5 * (np.arange(W)[::-1] / s) ** 2)
+        self.wts = w / w.sum()
+
+    def fit(self, ref, tick_s):
+        self.idx = rms_cols(ref.shape[1])
+        self.base = ref[:, self.idx].mean(0)
+        self.buf = []
+
+    def step(self, x):
+        self.buf = (self.buf + [np.asarray(x, float)[self.idx]])[-self.W:]
+        B = np.array(self.buf)
+        w = self.wts[-len(B):] / self.wts[-len(B):].sum()
+        return bool(np.any((w[:, None] * B).sum(0) > self.m * self.base))
+
+
+def _condition(name):
+    import re
+    return re.search(r"Bearing(\d)_", name).group(1)
+
+
+def _healthy_logratio(run, frac):
+    X = run["X"]
+    idx = rms_cols(X.shape[1])
+    h = int(len(X) * frac)
+    if h <= R.N_REF + 5:
+        return None
+    return np.log(X[R.N_REF:h][:, idx] / X[:R.N_REF][:, idx].mean(0))
+
+
+def cmd_bell(a):
+    """Campana de Gauss como filtro de las variaciones de corrida (exploratorio)."""
+    from scipy.stats import kurtosis
+    for ds in ("femto", "xjtu"):
+        runs = load_runs(a.cache, ds)
+        Y = np.concatenate([p.ravel() for p in (_healthy_logratio(r, 0.5) for r in runs)
+                            if p is not None])
+        m, s = Y.mean(), Y.std(ddof=1)
+        print("{}: ln(RMS/base) sano, n={}; exceso de curtosis {:.1f}; sobre μ+3σ el {:.2%} "
+              "(gaussiana: 0.13 %); μ+3σ = {:.2f}x; cuantil 99.9 % = {:.2f}x".format(
+                  ds, len(Y), kurtosis(Y), float(np.mean(Y > m + 3 * s)), math.exp(m + 3 * s),
+                  math.exp(np.quantile(Y, 0.999))))
+        for robust in (False, True):
+            for frac in (0.5, 0.3):
+                res, factors = [], {}
+                for r in runs:
+                    same = [_healthy_logratio(o, frac) for o in runs
+                            if o is not r and _condition(o["name"]) == _condition(r["name"])]
+                    pool = [p for p in same if p is not None] or [
+                        p for p in (_healthy_logratio(o, frac) for o in runs if o is not r)
+                        if p is not None]
+                    Yo = np.concatenate([p.ravel() for p in pool])
+                    if robust:
+                        c = float(np.median(Yo)); w = 1.4826 * float(np.median(np.abs(Yo - c)))
+                    else:
+                        c, w = float(Yo.mean()), float(Yo.std(ddof=1))
+                    factors.setdefault(_condition(r["name"]), []).append(math.exp(c + 3 * w))
+                    res.append(R.evaluate(r, lambda c=c, w=w: Bell(c, w)))
+                print("  campana entre corridas ({}, sano = primer {:.0%}): {}; factor por "
+                      "condición {}".format("mediana/MAD" if robust else "media/σ", frac,
+                                            json.dumps(summarize(res)),
+                                            {k: round(float(np.median(v)), 2)
+                                             for k, v in sorted(factors.items())}))
+        for name, fac in (("ratio2", lambda: Ratio(2.0)), ("suavizado gaussiano + 2x", Smooth)):
+            print("  {}: {}".format(name, json.dumps(summarize([R.evaluate(r, fac) for r in runs]))))
+
+
 def cmd_variants(a):
     R.N_REF = R.LATCH_TICKS = a.n_ref
     if a.no_rebaseline:          # la línea base del primer tramo se mantiene tras las paradas
@@ -347,7 +436,7 @@ def cmd_variants(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["check", "diag", "level", "variants"])
+    ap.add_argument("cmd", choices=["check", "diag", "level", "bell", "variants"])
     ap.add_argument("--cache", required=True, type=pathlib.Path)
     ap.add_argument("--dataset", choices=["femto", "xjtu", "ims", "ims_raw", "ims_rel"],
                     default="femto")
@@ -357,7 +446,7 @@ def main():
                     help="no abrir referencia nueva tras una parada (IMS)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
-    {"check": cmd_check, "diag": cmd_diag, "level": cmd_level, "variants": cmd_variants}[a.cmd](a)
+    {"check": cmd_check, "diag": cmd_diag, "level": cmd_level, "bell": cmd_bell, "variants": cmd_variants}[a.cmd](a)
 
 
 if __name__ == "__main__":

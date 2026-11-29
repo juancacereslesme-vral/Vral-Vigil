@@ -248,7 +248,10 @@ def read_conditions(path):
     dialect = csv.Sniffer().sniff(text.splitlines()[0], delimiters=",;\t")
     rows = list(csv.reader(io.StringIO(text), dialect))
     head = [h.strip() for h in rows[0]]
-    it, isp = head.index("dateTime"), head.index(SPEED_COL)
+    # La descripción llama "dateTime" a la columna de tiempo; en los CSV reales
+    # se llama "Time" (comprobado en B02 al descargar).
+    it = head.index("dateTime") if "dateTime" in head else head.index("Time")
+    isp = head.index(SPEED_COL)
     t, rpm = [], []
     for r in rows[1:]:
         if len(r) <= max(it, isp) or not r[it].strip():

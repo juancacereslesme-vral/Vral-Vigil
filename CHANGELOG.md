@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **Prueba preregistrada v3 en Paderborn** (`vigil/experiment/PREREGISTRO_RTF_V3.md`,
+  `resultados_rtf_v3.md` y `rtf_v3.py`). Son 14 rodamientos llevados hasta
+  el fallo, con carga y velocidad variables, y unos 152 GB que se descargan
+  con comprobación de MD5.
+  - **La regla:** "2× la línea base durante 1 min, despeje < 1.5× durante
+    10 min".
+  - **Resultado:** detecta 11 de 13 fallos, con falsas alarmas en 2 de 13
+    ensayos. Cumple los dos criterios por un margen de un ensayo: contando
+    B04, cuyo archivo de velocidad está mal escalado, el de falsas alarmas
+    falla.
+  - **Bandas de velocidad:** no cambian nada en este banco.
+  - **Desviaciones:** tres, documentadas antes de calcular resultados:
+    transporte de descarga, nombre de la columna de tiempo y velocidad de
+    B04.
+  - **Análisis posterior:** las dos falsas alarmas parecen degradaciones
+    tempranas.
+
 ## v0.5.0 — 2026-11-29
 
 **En resumen:**

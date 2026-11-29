@@ -1,0 +1,9 @@
+POSTERIOR (no preregistrado). Máximo de RMS/línea base de su banda (mediana por décimo de vida) y comportamiento de la alarma M1 desde que se enciende.
+B09 (velocidad medida): vida 12.1 h; episodios M1 en h [1.61]; alarma encendida en el 100% de las capturas desde la primera; última alarma a 12.1 h
+   por décimo de vida: 1.03 2.00 3.14 2.97 3.13 3.83 3.58 3.80 4.25 4.60
+B11 (velocidad medida): vida 8.8 h; episodios M1 en h [3.25]; alarma encendida en el 100% de las capturas desde la primera; última alarma a 8.8 h
+   por décimo de vida: 1.02 1.00 1.00 1.06 2.00 2.45 2.29 2.24 2.57 5.07
+B04 (velocidad consigna): vida 5.7 h; episodios M1 en h [2.24]; alarma encendida en el 100% de las capturas desde la primera; última alarma a 5.7 h
+   por décimo de vida: 1.03 1.00 0.97 1.04 2.86 2.95 3.05 4.63 5.74 6.51
+B07 (velocidad medida): vida 67.6 h; episodios M1 en h [67.62]; alarma encendida en el 100% de las capturas desde la primera; última alarma a 67.6 h
+   por décimo de vida: 1.02 1.04 1.07 nan nan nan nan 1.05 1.03 1.04

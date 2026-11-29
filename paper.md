@@ -90,9 +90,12 @@ positive rate to 4-7%, motivating one calibration per operating regime
 tested under protocols published before the data were downloaded, the
 built-in detector failed: it detected 35% of failures, with false alarms in
 83% of runs, behind a plain mean + 3σ threshold on RMS (70% and 61%). A
-physical threshold, the RMS held above twice its baseline, did better in a
-post-hoc analysis, but has not been confirmed on new data. VRAL compiles
-that threshold logic and reproduces it exactly. Its demonstrated value is
+physical threshold, the RMS held above twice its baseline for one minute,
+did better in a post-hoc analysis. In a further pre-registered test on the
+Paderborn run-to-failure set, with variable speed and load, it caught 11 of
+13 failures with false alarms in 2 of 13 runs. That meets the criteria fixed
+in advance (≥ 70% and ≤ 20%), by a margin of one run. VRAL compiles that
+rule from a spreadsheet and reproduces it exactly. Its demonstrated value is
 compiling alarm logic with verified properties, not a better detector.
 
 Compiled with the same LLVM as

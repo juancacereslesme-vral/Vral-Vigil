@@ -316,20 +316,23 @@ compilación,** y en VRAL es más fácil de lo que fue en Copilot:
 - **Queda pendiente comprobar el IR después de optimizar**, o confiar en el
   backend de LLVM, como hace Copilot con su compilador de C.
 
-## Lo que falta para validarlo con datos
+## Lo que dicen los datos
 
-- **La línea base por banda solo se ha probado con datos sintéticos:** un
-  rodamiento cuya vibración crece con el cuadrado de la velocidad. Con una
-  sola línea base salta la alarma al pasar de 600 a 1000 rpm; con bandas, no.
-- **FEMTO, XJTU-SY e IMS tienen la velocidad constante en cada ensayo.**
-  Ahí solo se ha probado la persistencia, de forma exploratoria:
-  - **"2× durante 1 min, despeje < 1.5× durante 10 min"** detecta 21 de 23
-    fallos, con falsas alarmas en 3 de 23 ensayos, pero avisa antes con
-    menos margen en FEMTO;
-  - el detalle está en la sección 6 de
-    [`analisis_fallos_v2.md`](../vigil/experiment/analisis_fallos_v2.md).
-- **La prueba v3 debería incluir datos con velocidad variable:** el
-  run-to-failure de Paderborn con carga y velocidad variables, o el
-  aerogenerador con tacómetro.
-- **Su protocolo debe publicarse antes de descargar esos datos**, como en v1
-  y v2.
+- **Prueba preregistrada v3,** en el dataset de Paderborn con carga y
+  velocidad variables
+  ([`resultados_rtf_v3.md`](../vigil/experiment/resultados_rtf_v3.md)).
+  - **La regla probada:** "2× durante 1 min, despeje < 1.5× durante 10 min",
+    con tres bandas de velocidad.
+  - **Resultado:** detectó 11 de 13 fallos, con falsas alarmas en 2 de 13
+    ensayos. Cumple los dos criterios, pero con un margen de un ensayo: si se
+    cuenta el ensayo con el archivo de velocidad defectuoso, falla el de
+    falsas alarmas.
+  - **Las falsas alarmas,** según un análisis posterior, parecen
+    degradaciones tempranas.
+- **Las bandas de velocidad no cambiaron nada en ese banco:** la vibración
+  sana no varía lo bastante con la velocidad como para cruzar 2× la línea
+  base. Siguen sin validar con datos reales; solo hay la prueba sintética de
+  `test_alarm.py`.
+- **En FEMTO y XJTU-SY** la misma regla dio 21 de 23 y 3 de 23, pero ahí se
+  eligió después de ver los datos (sección 6 de
+  [`analisis_fallos_v2.md`](../vigil/experiment/analisis_fallos_v2.md)).

@@ -361,6 +361,11 @@ el bloque implementa la regla que dice.
 
 ## 8. Siguiente prueba confirmatoria (v3)
 
+> **Hecha.** Se preregistró en Paderborn (el resto de candidatos se descartó
+> antes de descargar): ver [`resultados_rtf_v3.md`](resultados_rtf_v3.md).
+> La regla cumplió los criterios por un margen de un ensayo; las bandas de
+> velocidad no cambiaron nada en ese banco.
+
 - **Protocolo:** congelar el método (puntos 1–3, con `ratio2` como variante
   principal), las métricas (G1 y G2 de v2, más la variante con el primer
   30 % como tramo sano) y la regla de parada, y publicarlo **antes** de

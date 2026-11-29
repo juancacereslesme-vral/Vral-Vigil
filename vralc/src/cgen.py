@@ -29,7 +29,7 @@ class CgenError(Exception):
 
 def _float_lit(v: float) -> str:
     """Formatea un número como literal float C (siempre con punto decimal y sufijo f)."""
-    s = "{:.8g}".format(v)
+    s = "{:.9g}".format(v)       # 9 cifras: un float32 vuelve exacto (8 no siempre basta)
     if "." not in s and "e" not in s:
         s += ".0"
     return s + "f"
@@ -72,6 +72,8 @@ class _ExprEmitter:
         self._model_map  = {f.name: f for f in domain.model.fields}
         self._state_map  = ({f.name: f for f in domain.state.fields}
                             if domain.state else {})
+        self._state_idx  = ({f.name: i for i, f in enumerate(domain.state.fields)}
+                            if domain.state else {})
         self._payload_n  = _arr_len(domain.payload.vral_type)
         self._base_c     = _base_c(domain.payload.vral_type)
 
@@ -99,10 +101,11 @@ class _ExprEmitter:
                     if isinstance(f.vral_type, (TypeArray, TypeMatrix)):
                         return field          # already a pointer param
                     return field              # scalar param
-            # state.<field>  → *state_<field>
+            # state.<field>  → state[i]: el estado es un float[] en el orden de
+            # los campos, la misma ABI que el backend LLVM y el .h generado
             if isinstance(obj, ExprName) and obj.name == "state":
                 if field in self._state_map:
-                    return "*state_{}".format(field)
+                    return "state[{}]".format(self._state_idx[field])
             raise CgenError("campo desconocido: {}.{}".format(
                 obj.name if isinstance(obj, ExprName) else "?", field))
 
@@ -176,9 +179,17 @@ class _ExprEmitter:
             n = self._payload_n
             return "_vral_kurtosis({}, {})".format(a, n)
 
-        if fn in ("nonfinite", "anynonfinite"):
+        if fn == "nonfinite":
             a = self.emit(args[0])
             return "(!isfinite((double)({})))".format(a)
+
+        if fn == "anynonfinite":
+            # OR de nonfinite sobre cada elemento (antes: isfinite del puntero,
+            # que no compila). '|' en vez de '||': sin cortocircuito.
+            a = self.emit(args[0])
+            n = self._payload_n
+            return "(" + " | ".join("!isfinite((double)({}[{}]))".format(a, i)
+                                    for i in range(n)) + ")"
 
         if fn.startswith("nb_"):
             raise CgenError(
@@ -194,8 +205,10 @@ _MATH_HELPERS = """\
 #include <math.h>
 #include <stdint.h>
 
-static inline float _vral_maxf(float a, float b) { return a > b ? a : b; }
-static inline float _vral_minf(float a, float b) { return a < b ? a : b; }
+/* max/min como en el backend LLVM (maxnum/minnum): si b es NaN, a; si a es
+ * NaN, b. No compilar con -ffast-math: eliminaría la comprobación de NaN. */
+static inline float _vral_maxf(float a, float b) { float m = a > b ? a : b; return (b != b) ? a : m; }
+static inline float _vral_minf(float a, float b) { float m = a < b ? a : b; return (b != b) ? a : m; }
 
 static float _vral_mahalanobis(
         const float* a, const float* b, const float* M, int n) {
@@ -285,8 +298,7 @@ def generate_c(program: ProgramNode) -> str:
         else:
             params.append("{} {}".format(_C_SCALAR[f.vral_type.name], f.name))
     if d.state:
-        for f in d.state.fields:
-            params.append("{}* state_{}".format(_C_SCALAR[f.vral_type.name], f.name))
+        params.append("{}* state".format(_C_SCALAR[d.state.fields[0].vral_type.name]))
 
     lines.append("int8_t {}_transition(".format(name))
     for i, p in enumerate(params):
@@ -310,7 +322,8 @@ def generate_c(program: ProgramNode) -> str:
         elif isinstance(s, StmtLet):
             lines.append("    _v_{} = {};".format(s.name, emitter.emit(s.value)))
         elif isinstance(s, StmtStateUpdate):
-            lines.append("    *state_{} = {};".format(s.field, emitter.emit(s.value)))
+            idx = [f.name for f in d.state.fields].index(s.field)
+            lines.append("    state[{}] = {};".format(idx, emitter.emit(s.value)))
 
     # Reglas de veredicto
     rules = t.rules

@@ -12,8 +12,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Instalar clang/llvm
-        run: sudo apt-get update && sudo apt-get install -y clang llvm
+      - name: Instalar clang/llvm, arm-none-eabi-gcc y QEMU
+        run: sudo apt-get update && sudo apt-get install -y clang llvm gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
       - name: Dependencias Python
         run: |
           pip install -r api/requirements.txt

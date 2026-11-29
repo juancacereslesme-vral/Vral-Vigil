@@ -106,11 +106,10 @@ def generate_test_harness(program: ProgramNode) -> str:
     state_decls = []
     state_args = []
     if d.state:
-        for f in d.state.fields:
-            ctype = _C_SCALAR[f.vral_type.name]
-            state_decls.append(
-                "    {ctype} state_{name} = 0.0f;".format(ctype=ctype, name=f.name))
-            state_args.append("&state_{}".format(f.name))
+        # El estado es un float[] en el orden de los campos (ABI del .h)
+        ctype = _C_SCALAR[d.state.fields[0].vral_type.name]
+        state_decls.append("    {} state[{}] = {{0}};".format(ctype, len(d.state.fields)))
+        state_args.append("state")
         call_args_trans.extend(state_args)
 
     trans_call = "{}_transition({})".format(name, ", ".join(call_args_trans))
@@ -134,16 +133,12 @@ def generate_test_harness(program: ProgramNode) -> str:
         lines.append(decl)
     # Dos llamadas sin estado threaded — mismo estado inicial → mismo resultado
     if d.state:
-        for f in d.state.fields:
-            ctype = _C_SCALAR[f.vral_type.name]
-            lines.append("    {ctype} state_{name}_a = 0.0f, state_{name}_b = 0.0f;".format(
-                ctype=ctype, name=f.name))
-        args_a = ["payload"] + \
-            [arg for _, arg in (_field_decl(f, bc) for f in d.model.fields)] + \
-            ["&state_{}_a".format(f.name) for f in d.state.fields]
-        args_b = ["payload"] + \
-            [arg for _, arg in (_field_decl(f, bc) for f in d.model.fields)] + \
-            ["&state_{}_b".format(f.name) for f in d.state.fields]
+        ctype = _C_SCALAR[d.state.fields[0].vral_type.name]
+        ns = len(d.state.fields)
+        lines.append("    {c} state_a[{n}] = {{0}}, state_b[{n}] = {{0}};".format(c=ctype, n=ns))
+        model_args = [arg for _, arg in (_field_decl(f, bc) for f in d.model.fields)]
+        args_a = ["payload"] + model_args + ["state_a"]
+        args_b = ["payload"] + model_args + ["state_b"]
     else:
         args_a = ["payload"] + \
             [arg for _, arg in (_field_decl(f, bc) for f in d.model.fields)]

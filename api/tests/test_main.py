@@ -111,6 +111,44 @@ def test_security_headers():
     assert "referrer-policy" in r.headers
 
 
+def test_health_alias():
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == client.get("/v1/health").json()
+
+
+def _csp_directives():
+    csp = client.get("/v1/health").headers["content-security-policy"]
+    return {d.split()[0]: d.split()[1:] for d in csp.split(";") if d.strip()}
+
+
+def test_csp_allows_every_cdn_script_of_the_landing():
+    """Cada <script src> externo de index.html debe caer bajo un prefijo de
+    script-src. Antes la CSP solo permitía 'self' y el navegador bloqueaba
+    Chart.js y Monaco: la landing quedaba sin gráficos ni editor."""
+    import re
+    html = client.get("/").text
+    srcs = re.findall(r'<script[^>]+src="(https://[^"]+)"', html)
+    assert srcs, "la landing ya no carga scripts externos: revisar este test"
+    allowed = [s for s in _csp_directives()["script-src"] if s.startswith("https://")]
+    for src in srcs:
+        assert any(src.startswith(prefix) for prefix in allowed), (src, allowed)
+
+
+def test_csp_cdn_sources_are_pinned():
+    """Nada de 'https:' o 'https://cdn.jsdelivr.net' a secas: solo rutas
+    concretas con versión fijada, y Monaco con su CSS, fuente y workers."""
+    d = _csp_directives()
+    for directive in ("script-src", "style-src", "font-src"):
+        for src in d[directive]:
+            if src.startswith("https"):
+                assert "@" in src and src.endswith("/"), (directive, src)
+    assert any("monaco-editor@" in s for s in d["style-src"])
+    assert any("monaco-editor@" in s for s in d["font-src"])
+    assert "blob:" in d["worker-src"]
+    assert d["frame-ancestors"] == ["'none'"]
+
+
 # ── /v1/compile — validación de inputs ───────────────────────────────────────
 
 def test_ir_invalid_target():

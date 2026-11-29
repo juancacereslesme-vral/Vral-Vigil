@@ -279,7 +279,7 @@ mismo.
 | Literales | Se emiten como el float32 exacto que usa la referencia; LLVM rechazaría `1.1` | `test_alarm.py` |
 | Errores con mensaje, línea o fila | 15 del bloque, 7 de `point` y 15 de la tabla | `test_alarm.py` |
 | Backend C (`cgen.py`) | El `.c` generado, compilado con el compilador C del sistema y el mismo `.h`, da bit a bit lo mismo que la referencia en las cuatro especificaciones y 20 000 capturas | `test_alarm_targets.py`, CI |
-| Backend C frente a LLVM | Un dominio con `max`, `min`, `abs`, `sqrt`, `ind` y entradas NaN/inf da el mismo veredicto y el mismo estado en los dos backends | `test_alarm_targets.py`, CI |
+| Backend C frente a LLVM | Un dominio con `max`, `min`, `abs`, `sqrt`, `ind` y entradas NaN/inf da el mismo veredicto y el mismo estado en los dos backends. La única excepción es el signo de un NaN que llega al estado (de `-inf × 0`), que IEEE 754 no fija y no cambia ningún veredicto. Las reglas de alarma nunca dejan NaN en el estado | `test_alarm_targets.py`, CI |
 | Ejecución en Cortex-M | El `.o` de vralc, enlazado con un arnés en C, se ejecuta en QEMU en Cortex-M4F (`mps2-an386`, coma flotante por hardware) y Cortex-M3 (`mps2-an385`, por software). Reproduce bit a bit los veredictos y el estado de la referencia en 3000 capturas, con el ejemplo y con la tabla | `test_alarm_targets.py`, CI |
 
 **Lo que no está cubierto todavía:**

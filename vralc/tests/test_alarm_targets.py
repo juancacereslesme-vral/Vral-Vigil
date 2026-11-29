@@ -61,6 +61,11 @@ def _bits(v):
     return struct.unpack("<I", struct.pack("<f", float(v)))[0]
 
 
+def _canon(v):
+    """Bits del float, con todos los NaN iguales."""
+    return "nan" if v != v else _bits(v)
+
+
 def _check_lib(lib_path, spec, model, trace):
     """El binario (cualquier backend) frente a la referencia, captura a captura."""
     lib = ctypes.CDLL(lib_path)
@@ -172,7 +177,10 @@ def test_c_backend_matches_llvm_backend_with_nan():
             out = [fn(buf.ctypes.data_as(P), k, h, decay, st) for fn, st in zip(fns, states)]
             seen.add(out[0])
             assert out[0] == out[1], "captura {}: LLVM {} / C {}".format(i, *out)
-            assert [_bits(v) for v in states[0]] == [_bits(v) for v in states[1]], \
+            # Bit a bit salvo el signo y la carga de un NaN, que IEEE 754 no fija
+            # (aquí sale de -inf * 0) y no cambia ningún veredicto: toda
+            # comparación con NaN es falsa y max/min lo detectan con isnan.
+            assert [_canon(v) for v in states[0]] == [_canon(v) for v in states[1]], \
                 "estado distinto en la captura {}: {} / {}".format(i, list(states[0]), list(states[1]))
         assert seen == {1, 2, 3, 4}, seen
 

@@ -628,13 +628,13 @@
           </tr>
           <tr>
             <td>Audit trail</td>
-            <td class="v-vral"><span class="chk">✓</span> LLVM IR + formal axioms</td>
+            <td class="v-vral"><span class="chk">✓</span> LLVM IR + axioms checked on the binary</td>
             <td class="v-other"><span class="crs">✗</span> Black-box weights</td>
             <td class="v-other"><span class="prt">~</span> Depends on discipline</td>
           </tr>
           <tr>
             <td>Constant-time</td>
-            <td class="v-vral"><span class="chk">✓</span> Guaranteed by compiler</td>
+            <td class="v-vral"><span class="chk">✓</span> Branchless on hard-float targets, checked on the binary</td>
             <td class="v-other"><span class="crs">✗</span> Runtime varies</td>
             <td class="v-other"><span class="prt">~</span> Possible, but manual</td>
           </tr>
@@ -651,8 +651,8 @@
             <td class="v-other">Rewrite or #ifdefs</td>
           </tr>
           <tr>
-            <td>Coherence axioms</td>
-            <td class="v-vral"><span class="chk">✓</span> Verified at compile time</td>
+            <td>Sensor sanity check</td>
+            <td class="v-vral"><span class="chk">✓</span> <code>coherence</code> block compiled to its own function, called every tick</td>
             <td class="v-other"><span class="crs">✗</span></td>
             <td class="v-other"><span class="crs">✗</span></td>
           </tr>
@@ -664,9 +664,9 @@
           </tr>
           <tr>
             <td>Runtime vs hand-written C</td>
-            <td class="v-vral">6.9–8.2 ns/tick (.so, measured); bare-metal .o + LTO expected to match C (not yet measured)</td>
+            <td class="v-vral">Same as C with <code>--fp-contract</code>; 1.13× in strict IEEE mode (measured, <a href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/docs/BENCHMARK.md">BENCHMARK.md</a>)</td>
             <td class="v-other">N/A (no equivalent)</td>
-            <td class="v-other">5.2–5.3 ns/tick (inlined, -O3)</td>
+            <td class="v-other">Baseline (~2.4–5.7 ns/tick, -O3)</td>
           </tr>
         </tbody>
       </table>
@@ -886,8 +886,9 @@
           Shapiro-Wilk normality test →
           OAS shrinkage <em>or</em> MCD robust fit on Σ →
           Mahalanobis scoring on held-out data → k = mean + 0.5·sd of the in-control score →
-          h for a target ARL0 (default 10⁵ ticks), simulated under a block bootstrap and a
-          Hotelling T² model, keeping the larger h → FPR check on a final test split.
+          h for a target time between false alarms (with the tick period: one per week by
+          default, capped at 10⁶ ticks; otherwise 10⁵ ticks), simulated under a block bootstrap
+          and a Hotelling T² model, keeping the larger h → FPR check on a final test split.
         </div>
       </div>
 
@@ -911,7 +912,7 @@
         mean    Float32[<span class="num">3</span>]
         inv_cov Float32[<span class="num">3</span>,<span class="num">3</span>]         <span class="cmt">// OAS-shrunk inverse covariance matrix</span>
         k       Float32              <span class="cmt">// CUSUM reference value ≈ mean_score / 2</span>
-        h       Float32              <span class="cmt">// alarm threshold — tuned to target FPR</span>
+        h       Float32              <span class="cmt">// alarm threshold — set for a target time between false alarms</span>
         decay   Float32              <span class="cmt">// forgetting factor — how fast old scores fade (0.99)</span>
     <span class="kw">end</span>
 
@@ -926,7 +927,7 @@
         <span class="kw">else</span>              -&gt; NORMAL
     <span class="kw">end</span>
 
-    <span class="kw">coherence</span> prev next              <span class="cmt">// compile-time axiom verified at every possible payload</span>
+    <span class="kw">coherence</span> prev next              <span class="cmt">// sanity check between consecutive payloads, run every tick</span>
         next[<span class="num">0</span>] &gt; <span class="num">0.0</span>               <span class="cmt">// RMS_DE must be positive — catches disconnected sensor</span>
     <span class="kw">end</span>
 <span class="kw">end</span></pre>
@@ -1076,9 +1077,9 @@ verdict := C.motorhealth_transition(
       <div class="tos-block">
         <h4>What the CWRU benchmark shows</h4>
         <ul>
-          <li>FPR&nbsp;=&nbsp;0.00% (3D domain), FPR&nbsp;=&nbsp;1.72% (2D) on held-out normal data</li>
-          <li>Alarm at tick&nbsp;0 for inner-race and outer-race faults at 0.021&nbsp;in and 0.028&nbsp;in</li>
-          <li>15.5&nbsp;ns/tick on AMD EPYC 7B13; 6.9–8.2&nbsp;ns/tick on Intel Xeon</li>
+          <li>Calibrated for one false alarm per ~24&nbsp;h at 85&nbsp;ms ticks (ARL0&nbsp;=&nbsp;10⁶ ticks, simulated); 0 false alarms in the 58 held-out normal ticks (2D and 3D)</li>
+          <li>Alarm at the first window (tick&nbsp;0) for all four fault types tested: inner race 0.007 and 0.021&nbsp;in, outer race 0.007&nbsp;in, ball 0.007&nbsp;in</li>
+          <li>Kernel matches hand-written C with <code>--fp-contract</code> (1.13× in strict IEEE mode); a few ns per tick</li>
           <li>40–64 bytes/instance; zero heap allocation in the hot path</li>
         </ul>
         <p style="font-size:.8rem; color:var(--muted); margin-top:.6rem;">
@@ -1092,16 +1093,19 @@ verdict := C.motorhealth_transition(
         <ul>
           <li><strong>Cross-speed generalization fails.</strong> Calibrated at 1797&nbsp;RPM,
               evaluated at 1772&nbsp;RPM → FPR&nbsp;=&nbsp;5.30%; at 1730&nbsp;RPM →
-              FPR&nbsp;=&nbsp;4.01% (3D). Bearing signatures shift with operating speed — one
-              calibration per speed regime is required (≥60&nbsp;ticks of clean data per point).</li>
+              FPR&nbsp;=&nbsp;4.01% (3D, measured with the earlier calibration rule). Bearing
+              signatures shift with operating speed — one calibration per speed regime is
+              required (≥60&nbsp;ticks of clean data per point).</li>
+          <li><strong>The false-alarm rate is a simulated figure.</strong> The 58 normal test
+              ticks (~5&nbsp;s) cannot confirm one false alarm per day on their own; that needs
+              long healthy recordings, which CWRU does not have.</li>
           <li><strong>No production validation.</strong> All results are on CWRU, an academic
               benchmark. Field validation on real industrial hardware has not been performed.</li>
           <li><strong>Static model.</strong> VRAL does not retrain or adapt online after deployment.</li>
           <li><strong>Softfloat targets are not constant-time.</strong> Cortex-M0+, bare RISC-V
               without F-extension route float ops through compiler-rt; timing is data-dependent.</li>
-          <li><strong>Bare-metal + LTO parity is expected but not measured.</strong> The 1.30–1.57×
-              overhead vs hand-written C applies to <code>.so</code> only; <code>.o</code> + LTO
-              should recover parity but has not been benchmarked.</li>
+          <li><strong>Performance measured on x86-64 only.</strong> ARM and Cortex-M timings
+              have not been benchmarked yet.</li>
         </ul>
       </div>
     </div>
@@ -1131,7 +1135,7 @@ verdict := C.motorhealth_transition(
       <ul class="learn-list">
         <li><strong>Embedded constraints</strong> — no malloc, no syscalls; branchless hot path on hard-float targets; O(1) on all targets</li>
         <li><strong>Auditability vs. adaptability</strong> — separating the certified binary from the calibration dataset</li>
-        <li><strong>Coherence axioms</strong> — formal correctness properties verified at compile time (e.g., sensor always positive)</li>
+        <li><strong>Coherence checks</strong> — sanity predicates between consecutive payloads (e.g., sensor always positive), compiled into a separate function the caller runs every tick</li>
         <li><strong>Multi-target compilation</strong> — same spec compiles for x86_64, ARM64, ARM32, Cortex-M0+ through M7, and RISC-V 32-bit bare-metal</li>
         <li><strong>Functional safety basics</strong> — FPR testing, Shapiro-Wilk normality, IEC 61508 traceability</li>
       </ul>
@@ -1210,11 +1214,11 @@ verdict := C.motorhealth_transition(
         <h4>API reference</h4>
         <p>Interactive FastAPI documentation for the compile and calibrate endpoints.</p>
       </a>
-      <div class="resource-card disabled">
+      <a class="resource-card" href="https://github.com/juancacereslesme-vral/Vral-Vigil/blob/main/whitepaper.md" target="_blank" rel="noopener">
         <div class="rc-icon">📄</div>
         <h4>Technical report</h4>
-        <p>Formal specification, axiom system, and benchmarks. Coming soon.</p>
-      </div>
+        <p>Language design, axioms, calibration and the CWRU case study.</p>
+      </a>
       <div class="resource-card disabled">
         <div class="rc-icon">🎓</div>
         <h4>Lab exercises</h4>

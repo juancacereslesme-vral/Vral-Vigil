@@ -60,23 +60,30 @@ pipeline is Python → LLVM IR → native object or shared library, targeting
 seven triples without source modification. A companion CLI
 (`calibrate.py`) fits the statistical model using Oracle Approximating
 Shrinkage (OAS) [@chen2010oas] or Minimum Covariance Determinant, and
-calibrates the CUSUM [@page1954cusum] threshold via bootstrap confidence
-intervals.
+sets the CUSUM [@page1954cusum] threshold for a target in-control average
+run length (ARL0), expressed as a time between false alarms and estimated
+by simulation under a block bootstrap of held-out scores and a Hotelling
+T² model.
 
 # Evaluation
 
 VRAL has been evaluated on the CWRU Bearing Data Center benchmark
-[@cwru] (1797 RPM, 12 kHz), where a 3-feature domain achieves 0.00% false
-positive rate on held-out normal data and raises an alarm at tick 0 for
-inner- and outer-race faults. This should be read as a smoke test, not a
+[@cwru] (1797 RPM, 12 kHz, 85 ms per tick). Calibrated for one false
+alarm per ~24 h (ARL0 = 10^6 ticks), the 2- and 3-feature domains raise no
+alarm on 58 held-out normal ticks and alarm on the first window for all
+four fault types tested (inner race 0.007″ and 0.021″, outer race 0.007″,
+ball 0.007″). The false-alarm rate is a simulated figure: the short normal
+recording cannot confirm it. This should be read as a smoke test, not a
 degradation study: alarm at tick 0 means the fault signature is far
 outside the calibrated normal distribution, so the CUSUM accumulator is
 never exercised under gradual degradation. A negative result shows the
 calibrated model does not generalize across operating speeds — evaluating
 a model calibrated at 1797 RPM against 1772/1730 RPM data raises the false
-positive rate to 4-7%, motivating one calibration per operating regime.
-Runtime overhead against equivalent hand-written C is 1.30-1.57x,
-attributable to the dynamic-library call boundary.
+positive rate to 4-7%, motivating one calibration per operating regime
+(measured with an earlier threshold rule). Compiled with the same LLVM as
+hand-written C and Rust, the kernel matches C when floating-point
+contraction is enabled (`--fp-contract`) and is 1.13x slower in the default
+strict-IEEE mode, which keeps results bit-identical across targets.
 
 # Acknowledgements
 

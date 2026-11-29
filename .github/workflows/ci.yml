@@ -34,6 +34,10 @@ jobs:
           /tmp/pkg/bin/vralc "$GITHUB_WORKSPACE/examples/server_temp.vral" --emit-lib -o /tmp/server_temp.so
           test -s /tmp/server_temp.so && test -s /tmp/server_temp.h
           /tmp/pkg/bin/vralc-calibrate --help > /dev/null
+          # tabla de reglas + CSV sano desde el paquete instalado (alarm.py, rules_table.py)
+          /tmp/pkg/bin/vralc "$GITHUB_WORKSPACE/examples/reglas_rodamiento.csv" \
+            --data "$GITHUB_WORKSPACE/examples/datos_sanos_rodamiento.csv" --emit-lib -o /tmp/rodamiento.so
+          test -s /tmp/rodamiento.so && test -s /tmp/rodamiento.h && test -s /tmp/rodamiento_baseline.h
 
   # Windows: el CLI debe generar IR y .o bare-metal (enlazar una .so de Linux
   # no es posible ahí y vralc lo dice). Los tests de integración que enlazan
@@ -68,6 +72,9 @@ jobs:
           vralc --help > /dev/null
           vralc examples/server_temp.vral --target thumbv6m-none-eabi -o build/pkg.o
           test -s build/pkg.o
+          vralc examples/reglas_rodamiento.csv --data examples/datos_sanos_rodamiento.csv \
+            --target thumbv7em-none-eabihf -o build/rodamiento.o
+          test -s build/rodamiento.o && test -s build/rodamiento_baseline.h
 
   docker-build:
     runs-on: ubuntu-latest
